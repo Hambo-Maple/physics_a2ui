@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(openspec validate add-physics-learning-assistant --strict 2>&1)",
+      "Bash(openspec show add-physics-learning-assistant 2>&1)"
+    ]
+  }
+}

@@ -1,0 +1,750 @@
+/* ========================================
+ * 可视化页面样式
+ * ======================================== */
+
+/* ========================================
+ * 可视化首页
+ * ======================================== */
+
+.visual-home-page {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.visual-home-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.visual-home-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.visual-home-header h1 {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.visual-home-header p {
+  color: var(--text-secondary);
+  margin-top: 0.25rem;
+}
+
+.categories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.category-card {
+  background-color: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.category-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.category-icon {
+  font-size: 2rem;
+}
+
+.category-header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.category-description {
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  margin-bottom: 1rem;
+}
+
+.scenario-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem 0;
+  flex: 1;
+}
+
+.scenario-item {
+  margin-bottom: 0.5rem;
+}
+
+.scenario-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: var(--text-primary);
+  transition: all 0.2s;
+}
+
+.scenario-link:hover {
+  background-color: var(--primary-color);
+  color: white;
+}
+
+.scenario-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.scenario-name {
+  font-weight: 500;
+}
+
+.scenario-desc {
+  font-size: 0.8125rem;
+  opacity: 0.8;
+}
+
+.category-enter-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+
+.category-enter-btn:hover {
+  background-color: var(--primary-hover);
+}
+
+.visual-home-footer {
+  text-align: center;
+  padding: 2rem;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* ========================================
+ * 可视化页面
+ * ======================================== */
+
+.visual-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.visual-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background-color: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.back-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.back-button:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.visual-header h1 {
+  flex: 1;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.visual-content {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* 参数面板 */
+.params-panel {
+  width: 300px;
+  background-color: var(--bg-primary);
+  border-right: 1px solid var(--border-color);
+  padding: 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.params-panel h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.params-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.param-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.param-item label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.param-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.param-control input[type="range"] {
+  flex: 1;
+}
+
+.param-number {
+  width: 70px;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.param-select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  background-color: var(--bg-primary);
+}
+
+.params-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.params-actions .btn {
+  flex: 1;
+  min-width: 80px;
+  justify-content: center;
+}
+
+/* 可视化展示区 */
+.visual-display {
+  flex: 1;
+  padding: 1.5rem;
+  overflow: auto;
+  background-color: var(--bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.visual-display-content {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-primary);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.visual-chart {
+  flex: 1;
+  min-height: 400px;
+}
+
+.visual-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border-color);
+  margin-top: 1rem;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.info-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.info-value {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.formulas {
+  padding: 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  font-family: 'Consolas', monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.formula-item {
+  margin-bottom: 0.5rem;
+}
+
+.formula-item:last-child {
+  margin-bottom: 0;
+}
+
+/* 场景选择器 */
+.scenario-selector {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background-color: var(--bg-primary);
+  border-top: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+
+.scenario-selector span {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.scenario-tab {
+  padding: 0.5rem 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.scenario-tab:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.scenario-tab.active {
+  background-color: var(--primary-color);
+  color: white;
+}
+
+/* ========================================
+ * 错误状态
+ * ======================================== */
+
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+}
+
+.error-page {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.error-container {
+  text-align: center;
+  max-width: 400px;
+}
+
+.error-icon {
+  color: var(--danger-color);
+  margin-bottom: 1rem;
+}
+
+.error-container h1 {
+  margin-bottom: 0.5rem;
+}
+
+.error-message {
+  color: var(--text-secondary);
+  margin-bottom: 1.5rem;
+}
+
+.error-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+/* ========================================
+ * 可视化组件特定样式
+ * ======================================== */
+
+.loading-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+}
+
+/* 牛顿定律演示 */
+.newton-demo-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.newton-description {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  margin-bottom: 1rem;
+}
+
+.newton-demo-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.newton-law-demo {
+  text-align: center;
+  width: 100%;
+}
+
+.newton-law-demo h3 {
+  margin-bottom: 1rem;
+}
+
+.demo-scenario {
+  padding: 2rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-lg);
+  margin-bottom: 1rem;
+}
+
+/* 第一定律：冰球 */
+.ice-rink {
+  position: relative;
+  height: 120px;
+  background: linear-gradient(to bottom, #e0f2fe, #bae6fd);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+}
+
+.puck {
+  width: 40px;
+  height: 40px;
+  background-color: #1f2937;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 0.75rem;
+  transition: transform 2s linear;
+}
+
+.puck.moving {
+  animation: slidePuck 3s linear infinite;
+}
+
+@keyframes slidePuck {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(200px); }
+  51% { transform: translateX(200px) scaleX(-1); }
+  100% { transform: translateX(0) scaleX(-1); }
+}
+
+/* 第二定律：推箱子 */
+.box-scenario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.box {
+  width: 80px;
+  height: 80px;
+  background-color: #8b5cf6;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 600;
+}
+
+.force-arrow {
+  width: 60px;
+  height: 30px;
+  background-color: #ef4444;
+  clip-path: polygon(0 50%, 70% 50%, 70% 0, 100% 50%, 70% 100%, 70% 50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 0.75rem;
+}
+
+.force-arrow.pushing {
+  animation: pushBox 2s ease-in-out infinite;
+}
+
+@keyframes pushBox {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(10px); }
+}
+
+.calculation {
+  background-color: var(--bg-primary);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.calculation p {
+  margin: 0.5rem 0;
+  font-family: 'Consolas', monospace;
+}
+
+/* 第三定律：推墙 */
+.wall-scenario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+}
+
+.person {
+  width: 60px;
+  height: 60px;
+  background-color: #3b82f6;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 600;
+}
+
+.wall {
+  width: 80px;
+  height: 100px;
+  background-color: #6b7280;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+.action-force,
+.reaction-force {
+  position: absolute;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.action-force {
+  background-color: #ef4444;
+  color: white;
+}
+
+.reaction-force {
+  background-color: #10b981;
+  color: white;
+}
+
+/* 电阻详情表格 */
+.resistors-detail {
+  margin: 1rem 0;
+}
+
+.resistors-detail h4 {
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.resistors-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.resistors-table th,
+.resistors-table td {
+  padding: 0.5rem;
+  text-align: center;
+  border: 1px solid var(--border-color);
+}
+
+.resistors-table th {
+  background-color: var(--bg-secondary);
+  font-weight: 600;
+}
+
+/* 欧姆定律电路图 */
+.ohm-circuit-diagram {
+  margin: 1rem 0;
+}
+
+.circuit-diagram {
+  position: relative;
+  width: 200px;
+  height: 120px;
+  margin: 0 auto;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+.voltage-source {
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: var(--bg-primary);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.resistor {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--bg-primary);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+}
+
+.wire {
+  position: absolute;
+  height: 2px;
+  background-color: var(--border-color);
+}
+
+.wire.top {
+  top: 0;
+  left: 25%;
+  width: 50%;
+}
+
+.wire.bottom {
+  bottom: 0;
+  left: 25%;
+  width: 50%;
+}
+
+.current-arrow {
+  position: absolute;
+  bottom: -25px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--primary-color);
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+}
+
+/* ========================================
+ * 响应式
+ * ======================================== */
+
+@media (max-width: 768px) {
+  .visual-content {
+    flex-direction: column;
+  }
+
+  .params-panel {
+    width: 100%;
+    max-height: 250px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .categories-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .visual-home-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .demo-scenario {
+    padding: 1rem;
+  }
+
+  .box-scenario {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .wall-scenario {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .resistors-table {
+    font-size: 0.75rem;
+  }
+
+  .resistors-table th,
+  .resistors-table td {
+    padding: 0.25rem;
+  }
+}
