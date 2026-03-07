@@ -69,6 +69,58 @@ class CircuitParams(BaseModel):
     circuit_type: str = Field(default="series", description="电路类型: series/parallel")
 
 
+class ElectromagneticPathParams(BaseModel):
+    """电磁场带电粒子运动参数"""
+    field_type: str = Field(
+        default="uniform-magnetic",
+        description="场类型: uniform-electric/uniform-magnetic/combined/point-charge"
+    )
+    E_vector: List[float] = Field(
+        default_factory=lambda: [0.0, 0.0, 0.0],
+        description="电场强度矢量 [Ex, Ey, Ez] (N/C)"
+    )
+    B_vector: List[float] = Field(
+        default_factory=lambda: [0.0, 0.0, 0.1],
+        description="磁感应强度矢量 [Bx, By, Bz] (T)"
+    )
+    particle_q: float = Field(default=1.6e-19, description="粒子电荷量 (C)")
+    particle_m: float = Field(default=1.67e-27, gt=0, description="粒子质量 (kg)")
+    v0_vector: List[float] = Field(
+        default_factory=lambda: [1e6, 0.0, 0.0],
+        description="初始速度矢量 [vx, vy, vz] (m/s)"
+    )
+    pos0_vector: List[float] = Field(
+        default_factory=lambda: [0.0, 0.0, 0.0],
+        description="初始位置矢量 [x, y, z] (m)"
+    )
+    dt: float = Field(default=1e-9, ge=1e-12, le=1e-6, description="时间步长 (s)")
+    max_steps: int = Field(default=10000, ge=100, le=100000, description="最大步数")
+    canvas_width: int = Field(default=800, description="画布宽度 (px)")
+    canvas_height: int = Field(default=600, description="画布高度 (px)")
+
+    @field_validator('field_type')
+    @classmethod
+    def validate_field_type(cls, v):
+        valid_types = ['uniform-electric', 'uniform-magnetic', 'combined', 'point-charge']
+        if v not in valid_types:
+            raise ValueError(f"field_type 必须是以下之一: {valid_types}")
+        return v
+
+    @field_validator('E_vector', 'B_vector', 'v0_vector', 'pos0_vector')
+    @classmethod
+    def validate_vector(cls, v):
+        if len(v) != 3:
+            raise ValueError("矢量必须包含3个分量 [x, y, z]")
+        return v
+
+    @field_validator('particle_m')
+    @classmethod
+    def validate_mass(cls, v):
+        if v <= 0:
+            raise ValueError("粒子质量必须大于0")
+        return v
+
+
 # ========================================
 # 可视化数据生成器
 # ========================================
@@ -174,68 +226,131 @@ class VisualDataGenerator:
         """
         生成受力分析数据
 
+        [修复] 严格对应前端数据格式，确保数据闭环
+
         Args:
-            params: 受力分析参数
+            params: 受力分析参数 {mass, forces: [{magnitude, angle, name, type}]}
 
         Returns:
-            包含各个力的分量、合力、加速度等数据的字典
+            {
+                "forces": [...]  # 完整的力数组（G, N, f, 自定义力）
+                "net_force": {...}
+                "acceleration": {...}
+            }
         """
         try:
-            # 计算每个力的分量
-            force_components = []
-            fx_total = 0
-            fy_total = 0
+            g = 9.8  # 重力加速度 m/s²
 
-            for i, force in enumerate(params.forces):
-                magnitude = force["magnitude"]
-                angle = force["angle"]
-                angle_rad = math.radians(angle)
+            # ========================================
+            # 步骤1: 初始化力列表
+            # ========================================
+            all_forces = []
 
-                fx = magnitude * math.cos(angle_rad)
-                fy = magnitude * math.sin(angle_rad)
+            # 分离用户自定义的力和系统力
+            custom_forces = [f for f in params.forces if f.get('type') == 'custom']
+            existing_system_forces = {f.get('type'): f for f in params.forces
+                                      if f.get('type') in ['gravity', 'normal', 'friction']}
+
+            # ========================================
+            # 步骤2: 添加重力 G (固定 270° 向下)
+            # ========================================
+            gravity_magnitude = params.mass * g
+            all_forces.append({
+                "id": "gravity-auto",
+                "name": "G",
+                "type": "gravity",
+                "magnitude": round(gravity_magnitude, 2),
+                "angle": 270.0,  # 竖直向下
+                "color": "#22c55e"
+            })
+
+            # ========================================
+            # 步骤3: 添加支持力 N (垂直向上 90°)
+            # ========================================
+            # 平面模式：N = mg，方向 90°
+            # 斜面模式：N = mg * cos(θ)，方向垂直于斜面
+            incline_angle = 0  # 默认平面
+            # TODO: 从 params 获取斜面角度
+
+            normal_magnitude = params.mass * g * math.cos(math.radians(incline_angle))
+            normal_angle = 90.0 + incline_angle  # 垂直于斜面向上
+
+            all_forces.append({
+                "id": "normal-auto",
+                "name": "N",
+                "type": "normal",
+                "magnitude": round(normal_magnitude, 2),
+                "angle": normal_angle,
+                "color": "#8b5cf6"
+            })
+
+            # ========================================
+            # 步骤4: 添加用户自定义力
+            # ========================================
+            for force in custom_forces:
+                all_forces.append({
+                    "id": force.get("id", f"custom-{len(all_forces)}"),
+                    "name": force.get("name", "F"),
+                    "type": "custom",
+                    "magnitude": round(force["magnitude"], 2),
+                    "angle": round(force["angle"], 2),
+                    "colorIndex": force.get("colorIndex", 0)
+                })
+
+            # ========================================
+            # 步骤5: 计算合力 (ΣFx, ΣFy)
+            # ========================================
+            fx_total = 0.0
+            fy_total = 0.0
+
+            for force in all_forces:
+                angle_rad = math.radians(force["angle"])
+                fx = force["magnitude"] * math.cos(angle_rad)
+                fy = force["magnitude"] * math.sin(angle_rad)
 
                 fx_total += fx
                 fy_total += fy
 
-                force_components.append({
-                    "index": i,
-                    "magnitude": magnitude,
-                    "angle": angle,
-                    "fx": round(fx, 3),
-                    "fy": round(fy, 3)
-                })
+                # 存储分量（用于调试）
+                force["fx"] = round(fx, 2)
+                force["fy"] = round(fy, 2)
 
-            # 计算合力
-            net_force = math.sqrt(fx_total**2 + fy_total**2)
+            # ========================================
+            # 步骤6: 计算合力和加速度
+            # ========================================
+            net_magnitude = math.sqrt(fx_total**2 + fy_total**2)
             net_angle = math.degrees(math.atan2(fy_total, fx_total))
 
-            # 计算加速度 (F = ma => a = F/m)
+            # F = ma => a = F/m
             ax = fx_total / params.mass
             ay = fy_total / params.mass
             acceleration = math.sqrt(ax**2 + ay**2)
             acc_angle = math.degrees(math.atan2(ay, ax))
 
-            logger.info(f"生成受力分析数据: 合力={net_force:.2f}N, 加速度={acceleration:.2f}m/s²")
+            logger.info(f"[VisualGen] Force analysis: "
+                       f"mass={params.mass}kg, "
+                       f"forces={len(all_forces)}, "
+                       f"net_force={net_magnitude:.2f}N @ {net_angle:.1f}°")
 
             return {
-                "forces": force_components,
+                "forces": all_forces,
                 "net_force": {
-                    "magnitude": round(net_force, 3),
-                    "angle": round(net_angle, 3),
-                    "fx": round(fx_total, 3),
-                    "fy": round(fy_total, 3)
+                    "magnitude": round(net_magnitude, 2),
+                    "angle": round(net_angle, 2),
+                    "fx": round(fx_total, 2),
+                    "fy": round(fy_total, 2)
                 },
                 "acceleration": {
-                    "magnitude": round(acceleration, 3),
-                    "angle": round(acc_angle, 3),
-                    "ax": round(ax, 3),
-                    "ay": round(ay, 3)
+                    "magnitude": round(acceleration, 2),
+                    "angle": round(acc_angle, 2),
+                    "ax": round(ax, 2),
+                    "ay": round(ay, 2)
                 },
                 "mass": params.mass,
                 "formulas": {
                     "newton_second_law": "F = ma",
-                    "net_force": f"F_网 = √(F_x² + F_y²) = √({fx_total:.2f}² + {fy_total:.2f}²) = {net_force:.2f} N",
-                    "acceleration": f"a = F/m = {net_force:.2f}/{params.mass} = {acceleration:.2f} m/s²"
+                    "net_force": f"F_net = √(Fx² + Fy²) = √({fx_total:.2f}² + {fy_total:.2f}²) = {net_magnitude:.2f} N",
+                    "acceleration": f"a = F_net/m = {net_magnitude:.2f}/{params.mass} = {acceleration:.2f} m/s²"
                 }
             }
 
@@ -541,6 +656,290 @@ class VisualDataGenerator:
         except Exception as e:
             logger.error(f"欧姆定律演示数据生成失败: {str(e)}")
             raise VisualizationException(f"欧姆定律演示数据生成失败: {str(e)}")
+
+    # ========================================
+    # 电磁场带电粒子运动可视化
+    # ========================================
+
+    def _boris_step(self, pos: np.ndarray, vel: np.ndarray, E: np.ndarray, B: np.ndarray,
+                    q: float, m: float, dt: float) -> tuple:
+        """
+        Boris Algorithm 单步积分
+        用于磁场中带电粒子运动，保持回旋半径守恒
+
+        物理公式：
+        - Lorentz force: F = q(E + v × B)
+        - Boris algorithm: 半步电场加速 → 磁场旋转 → 半步电场加速
+
+        Args:
+            pos: 当前位置 [x, y, z] (m)
+            vel: 当前速度 [vx, vy, vz] (m/s)
+            E: 电场强度 [Ex, Ey, Ez] (N/C)
+            B: 磁感应强度 [Bx, By, Bz] (T)
+            q: 电荷量 (C)
+            m: 质量 (kg)
+            dt: 时间步长 (s)
+
+        Returns:
+            (new_pos, new_vel, force): 新位置、新速度、受力
+        """
+        # 半步电场加速: v_minus = v + (q/m) * E * dt/2
+        v_minus = vel + (q / m) * E * (dt / 2.0)
+
+        # 磁场旋转参数
+        # t = (q/m) * B * dt/2
+        t = (q / m) * B * (dt / 2.0)
+
+        # s = 2*t / (1 + t·t)
+        t_squared = np.dot(t, t)
+        s = 2.0 * t / (1.0 + t_squared)
+
+        # v' = v_minus + (v_minus × t)
+        v_prime = v_minus + np.cross(v_minus, t)
+
+        # v_plus = v_minus + (v' × s)
+        v_plus = v_minus + np.cross(v_prime, s)
+
+        # 半步电场加速: v_new = v_plus + (q/m) * E * dt/2
+        v_new = v_plus + (q / m) * E * (dt / 2.0)
+
+        # 位置更新: x_new = x + v_new * dt
+        pos_new = pos + v_new * dt
+
+        # 计算总受力: F = q(E + v × B)
+        force = q * (E + np.cross(vel, B))
+
+        return pos_new, v_new, force
+
+    def _rk4_step(self, pos: np.ndarray, vel: np.ndarray, E: np.ndarray, B: np.ndarray,
+                  q: float, m: float, dt: float) -> tuple:
+        """
+        4阶龙格-库塔(RK4)单步积分
+        用于复合电磁场中带电粒子运动
+
+        物理公式：
+        - 加速度: a = (q/m)(E + v × B)
+        - RK4: 使用4个中间点的加权平均
+
+        Args:
+            pos: 当前位置 [x, y, z] (m)
+            vel: 当前速度 [vx, vy, vz] (m/s)
+            E: 电场强度 [Ex, Ey, Ez] (N/C)
+            B: 磁感应强度 [Bx, By, Bz] (T)
+            q: 电荷量 (C)
+            m: 质量 (kg)
+            dt: 时间步长 (s)
+
+        Returns:
+            (new_pos, new_vel, force): 新位置、新速度、受力
+        """
+        def acceleration(v):
+            """计算加速度: a = (q/m)(E + v × B)"""
+            return (q / m) * (E + np.cross(v, B))
+
+        # k1
+        k1_v = acceleration(vel)
+        k1_x = vel
+
+        # k2
+        v2 = vel + 0.5 * dt * k1_v
+        k2_v = acceleration(v2)
+        k2_x = v2
+
+        # k3
+        v3 = vel + 0.5 * dt * k2_v
+        k3_v = acceleration(v3)
+        k3_x = v3
+
+        # k4
+        v4 = vel + dt * k3_v
+        k4_v = acceleration(v4)
+        k4_x = v4
+
+        # 更新速度和位置
+        v_new = vel + (dt / 6.0) * (k1_v + 2*k2_v + 2*k3_v + k4_v)
+        pos_new = pos + (dt / 6.0) * (k1_x + 2*k2_x + 2*k3_x + k4_x)
+
+        # 计算总受力: F = q(E + v × B)
+        force = q * (E + np.cross(vel, B))
+
+        return pos_new, v_new, force
+
+    def calculate_electromagnetic_path(self, params: ElectromagneticPathParams) -> Dict[str, Any]:
+        """
+        计算电磁场中带电粒子运动轨迹
+
+        算法选择：
+        - 纯磁场(E=0): Boris Algorithm (保持回旋半径守恒)
+        - 复合场(E≠0, B≠0): RK4 (4阶精度)
+
+        Args:
+            params: 电磁场参数
+
+        Returns:
+            轨迹数据字典，包含：
+            - points: 轨迹点 [{x, y, z, t}, ...]
+            - velocities: 速度 [{vx, vy, vz, v_mag}, ...]
+            - forces: 受力 [{Fx, Fy, Fz, F_mag}, ...]
+            - derived: 理论值 {R, T, omega, ...}
+            - warnings: 警告信息列表
+            - metadata: 元数据 (积分方法、步数等)
+        """
+        try:
+            # 转换为numpy数组
+            E = np.array(params.E_vector, dtype=np.float64)
+            B = np.array(params.B_vector, dtype=np.float64)
+            pos = np.array(params.pos0_vector, dtype=np.float64)
+            vel = np.array(params.v0_vector, dtype=np.float64)
+
+            q = params.particle_q
+            m = params.particle_m
+            dt = params.dt
+            max_steps = params.max_steps
+
+            # 检查边界条件和警告
+            warnings = []
+
+            # 中性粒子警告
+            E_mag = np.linalg.norm(E)
+            B_mag = np.linalg.norm(B)
+            if abs(q) < 1e-30 and (E_mag > 0 or B_mag > 0):
+                warnings.append("中性粒子不受电磁力影响")
+
+            # 相对论速度警告
+            c = 3e8  # 光速 m/s
+            v_mag = np.linalg.norm(vel)
+            if v_mag >= 0.1 * c:
+                warnings.append("当前为经典力学模型，未考虑相对论")
+
+            # 超强磁场警告
+            if B_mag > 10.0:
+                warnings.append("数值不稳定，建议降低场强")
+
+            # 选择积分算法
+            use_boris = (E_mag < 1e-10 and B_mag > 1e-10)  # 纯磁场用Boris
+            integration_method = "Boris Algorithm" if use_boris else "RK4"
+
+            logger.info(f"[电磁轨迹计算] 方法={integration_method}, q={q:.2e}C, m={m:.2e}kg, "
+                       f"E={E_mag:.2e}N/C, B={B_mag:.2e}T, v0={v_mag:.2e}m/s")
+
+            # 计算理论值
+            derived = {}
+            if abs(q) > 1e-30 and B_mag > 1e-10:
+                # 回旋半径: R = mv/(qB)
+                derived['gyroradius'] = (m * v_mag) / (abs(q) * B_mag)
+                # 周期: T = 2πm/(qB)
+                derived['period'] = (2 * math.pi * m) / (abs(q) * B_mag)
+                # 角频率: ω = qB/m
+                derived['angular_frequency'] = (abs(q) * B_mag) / m
+
+            # 初始化轨迹数据
+            trajectory_points = []
+            trajectory_velocities = []
+            trajectory_forces = []
+
+            # 积分循环
+            t = 0.0
+            is_out_of_bounds = False
+
+            for step in range(max_steps):
+                # 记录当前状态
+                trajectory_points.append({
+                    'x': float(pos[0]),
+                    'y': float(pos[1]),
+                    'z': float(pos[2]),
+                    't': float(t)
+                })
+
+                v_mag_current = np.linalg.norm(vel)
+                trajectory_velocities.append({
+                    'vx': float(vel[0]),
+                    'vy': float(vel[1]),
+                    'vz': float(vel[2]),
+                    'v_mag': float(v_mag_current)
+                })
+
+                # 单步积分
+                if use_boris:
+                    pos, vel, force = self._boris_step(pos, vel, E, B, q, m, dt)
+                else:
+                    pos, vel, force = self._rk4_step(pos, vel, E, B, q, m, dt)
+
+                f_mag = np.linalg.norm(force)
+                trajectory_forces.append({
+                    'Fx': float(force[0]),
+                    'Fy': float(force[1]),
+                    'Fz': float(force[2]),
+                    'F_mag': float(f_mag)
+                })
+
+                t += dt
+
+                # 边界检查 (简单的距离检查)
+                distance = np.linalg.norm(pos)
+                if distance > 1.0:  # 1米边界
+                    is_out_of_bounds = True
+                    # 继续计算但标记
+
+            # 计算坐标映射
+            x_coords = [p['x'] for p in trajectory_points]
+            y_coords = [p['y'] for p in trajectory_points]
+
+            x_min, x_max = min(x_coords), max(x_coords)
+            y_min, y_max = min(y_coords), max(y_coords)
+
+            # 扩展边界20%
+            x_range = max(x_max - x_min, 1e-6)
+            y_range = max(y_max - y_min, 1e-6)
+            x_min -= 0.2 * x_range
+            x_max += 0.2 * x_range
+            y_min -= 0.2 * y_range
+            y_max += 0.2 * y_range
+
+            # 计算缩放比例
+            scale_x = params.canvas_width / (x_max - x_min)
+            scale_y = params.canvas_height / (y_max - y_min)
+            scale = min(scale_x, scale_y)
+
+            logger.info(f"[电磁轨迹] 完成 {len(trajectory_points)} 步, "
+                       f"范围: x=[{x_min:.2e}, {x_max:.2e}], y=[{y_min:.2e}, {y_max:.2e}], "
+                       f"缩放: {scale:.2e} px/m")
+
+            return {
+                'points': trajectory_points,
+                'velocities': trajectory_velocities,
+                'forces': trajectory_forces,
+                'derived': derived,
+                'warnings': warnings,
+                'is_out_of_bounds': is_out_of_bounds,
+                'metadata': {
+                    'integration_method': integration_method,
+                    'total_time': float(t),
+                    'num_steps': len(trajectory_points),
+                    'dt': dt,
+                    'world_bounds': {
+                        'x_min': float(x_min),
+                        'x_max': float(x_max),
+                        'y_min': float(y_min),
+                        'y_max': float(y_max)
+                    },
+                    'scale': float(scale),
+                    'canvas_size': {
+                        'width': params.canvas_width,
+                        'height': params.canvas_height
+                    }
+                },
+                'formulas': {
+                    'lorentz_force': 'F = q(E + v × B)',
+                    'gyroradius': 'R = mv/(qB)',
+                    'period': 'T = 2πm/(qB)',
+                    'angular_frequency': 'ω = qB/m'
+                }
+            }
+
+        except Exception as e:
+            logger.error(f"电磁轨迹计算失败: {str(e)}")
+            raise VisualizationException(f"电磁轨迹计算失败: {str(e)}")
 
 
 # 全局可视化数据生成器实例

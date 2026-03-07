@@ -2,7 +2,16 @@
   "permissions": {
     "allow": [
       "Bash(openspec validate add-physics-learning-assistant --strict 2>&1)",
-      "Bash(openspec show add-physics-learning-assistant 2>&1)"
+      "Bash(openspec show add-physics-learning-assistant 2>&1)",
+      "Bash(npx openspec validate complete-projectile-motion-frontend --strict 2>&1 || python3 -m openspec validate complete-projectile-motion-frontend --strict 2>&1 || echo \"验证命令需要手动运行\")",
+      "Bash(openspec validate add-streaming-katex-rendering --strict 2>&1)",
+      "Bash(cd /mnt/d/physics_a2ui/frontend && npm install katex@^0.16.11 rehype-katex@^7.0.1 remark-math@^6.0.0 2>&1)",
+      "Bash(cd /mnt/d/physics_a2ui/backend && python -c \"from api.chat import router; print\\('✓ chat.py 语法正确'\\)\" 2>&1)",
+      "Bash(ls -la /mnt/d/physics_a2ui/openspec/ && openspec list && openspec list --specs)",
+      "Bash(printf 'OPENSPEC_CHANGES_DIR=openspec/changes\\\\nOPENSPECS_DIR=openspec/specs\\\\n' > /mnt/d/physics_a2ui/.openspec && cat /mnt/d/physics_a2ui/.openspec)",
+      "Bash(openspec list)",
+      "Bash(openspec list --specs)",
+      "Bash(python3 -m py_compile backend/core/llm_client.py 2>&1 && echo \"后端语法正确\")"
     ]
   }
 }

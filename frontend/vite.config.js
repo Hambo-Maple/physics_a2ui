@@ -20,6 +20,9 @@ export default defineConfig({
     }),
   ],
 
+  // 确保 KaTeX 字体文件被正确处理
+  assetsInclude: ['**/*.woff', '**/*.woff2', '**/*.ttf', '**/*.eot'],
+
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -76,6 +79,11 @@ export default defineConfig({
       '@zhama/a2ui',
       'echarts',
       'echarts-for-react',
+      'react-markdown',
+      'remark-gfm',
+      'remark-math',
+      'rehype-katex',
+      'katex',
     ],
   },
 });

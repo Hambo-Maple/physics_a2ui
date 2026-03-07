@@ -132,3 +132,41 @@ hr {
   outline: 2px solid var(--primary-color);
   outline-offset: 2px;
 }
+
+/* ========================================
+ * KaTeX 公式样式
+ * ======================================== */
+
+/* 确保KaTeX公式继承文本颜色 */
+.katex {
+  color: inherit;
+  font-size: 1em;
+}
+
+/* 块级公式居中 - 移除滚动，允许自动换行 */
+.katex-display {
+  margin: 1em 0;
+  overflow: visible;
+  text-align: center;
+}
+
+/* KaTeX 公式内部元素允许自动调整 */
+.katex-display > .katex {
+  white-space: normal;
+  max-width: 100%;
+  overflow-x: visible;
+}
+
+/* KaTeX 公式在消息中的样式 */
+.message-body .katex {
+  color: inherit;
+}
+
+.message-body .katex-display {
+  margin: 0.75rem 0;
+  overflow: visible;
+}
+
+.message-body .katex-display > .katex {
+  white-space: normal;
+}

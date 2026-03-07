@@ -1,10 +1,10 @@
 // ========================================
 // 主页组件
-// 功能：整合对话区域、RAG控制、知识库上传
+// 功能：整合对话区域、RAG控制、知识库上传、SSE 流式输出
 // ========================================
 
-import { useState } from 'react';
-import { Send, Upload, FileText, Trash2, Settings } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Send, Upload, FileText, Trash2, Settings, Square } from 'lucide-react';
 import { useChatStore, useRAGStore } from '@store';
 import { chatAPI, ragAPI } from '@api';
 import ChatMessage from '@components/ChatMessage';
@@ -17,14 +17,40 @@ function HomePage() {
   // 状态
   const [inputValue, setInputValue] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [streamController, setStreamController] = useState(null); // AbortController
 
   // Store
-  const { messages, addMessage, isLoading, setLoading, clearMessages, error, setError } = useChatStore();
+  const {
+    messages,
+    addMessage,
+    isLoading,
+    setLoading,
+    clearMessages,
+    error,
+    setError,
+    // 流式状态 (ADDED for SSE streaming)
+    streaming,
+    streamingContent,
+    pendingFormula,
+    startStreaming,
+    stopStreaming,
+    appendStreamChunk,
+    finalizeStreamingMessage,
+  } = useChatStore();
+
   const { enabled: ragEnabled, files, fileCount } = useRAGStore();
 
-  // 发送消息
+  // 消息容器引用（用于自动滚动）
+  const messagesEndRef = useRef(null);
+
+  // 自动滚动到底部
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, streamingContent]);
+
+  // 发送消息（使用 SSE 流式输出）
   const handleSendMessage = async () => {
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || streaming) return;
 
     const userMessage = inputValue.trim();
     setInputValue('');
@@ -36,33 +62,60 @@ function HomePage() {
       timestamp: new Date().toISOString(),
     });
 
-    setLoading(true);
     setError(null);
+    startStreaming();
 
     try {
-      const response = await chatAPI.sendMessage(userMessage, ragEnabled);
+      // 调用 SSE 流式 API
+      const controller = chatAPI.sendMessageStream(
+        userMessage,
+        ragEnabled,
+        {
+          // 接收内容块
+          onChunk: (chunk) => {
+            appendStreamChunk(chunk);
+          },
+          // 流式完成
+          onComplete: (data) => {
+            finalizeStreamingMessage({
+              role: 'assistant',
+              content: data.content,
+              visualization_suggestion: data.visualizationSuggestion,
+              timestamp: new Date().toISOString(),
+            });
+            setStreamController(null);
+          },
+          // 错误处理
+          onError: (error) => {
+            setError(error.message || '发送消息失败');
+            stopStreaming();
+            setStreamController(null);
+          },
+        }
+      );
 
-      // 添加 AI 回复
-      addMessage({
-        role: 'assistant',
-        content: response.content,
-        visualization_suggestion: response.visualization_suggestion,
-        timestamp: new Date().toISOString(),
-      });
-
-      // 渲染数学公式
-      if (window.MathJax && window.MathJax.typesetPromise) {
-        await window.MathJax.typesetPromise();
-      }
+      setStreamController(controller);
     } catch (err) {
       setError(err.message || '发送消息失败');
-    } finally {
-      setLoading(false);
+      stopStreaming();
     }
+  };
+
+  // 停止生成
+  const handleStopGeneration = () => {
+    if (streamController) {
+      streamController.abort(); // 关闭 SSE 连接
+    }
+    stopStreaming();
+    setStreamController(null);
   };
 
   // 清空对话
   const handleClearChat = async () => {
+    // 先停止流式生成
+    if (streaming) {
+      handleStopGeneration();
+    }
     try {
       await chatAPI.clearContext();
       clearMessages();
@@ -75,9 +128,31 @@ function HomePage() {
   const handleKeyPress = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSendMessage();
+      if (streaming) {
+        // 流式中，回车键停止生成
+        handleStopGeneration();
+      } else {
+        handleSendMessage();
+      }
     }
   };
+
+  // 构建显示消息列表（包含流式临时消息）
+  const displayMessages = [...messages];
+  if (streaming && streamingContent) {
+    displayMessages.push({
+      role: 'assistant',
+      content: streamingContent,
+      timestamp: new Date().toISOString(),
+      // 流式消息不显示可视化建议
+    });
+  }
+
+  // 调试日志
+  console.log('[HomePage] messages:', messages.length, 'displayMessages:', displayMessages.length, 'streaming:', streaming);
+  if (displayMessages.length > 0) {
+    console.log('[HomePage] Last displayMessage content length:', displayMessages[displayMessages.length - 1].content?.length);
+  }
 
   return (
     <div className="home-page">
@@ -102,7 +177,7 @@ function HomePage() {
 
           {/* 消息列表 */}
           <div className="messages-container">
-            {messages.length === 0 ? (
+            {displayMessages.length === 0 ? (
               <div className="empty-state">
                 <FileText size={48} />
                 <p>开始提问吧！试试问我物理问题</p>
@@ -110,39 +185,42 @@ function HomePage() {
                   <button
                     className="example-btn"
                     onClick={() => setInputValue('解释牛顿第二定律')}
+                    disabled={streaming}
                   >
                     解释牛顿第二定律
                   </button>
                   <button
                     className="example-btn"
-                    onClick={() => setInputValue('平抛运动的轨迹是什么？')}
+                    onClick={() => setInputValue('推导平抛运动位移公式并解释微积分推导过程')}
+                    disabled={streaming}
                   >
-                    平抛运动的轨迹
+                    平抛运动位移公式推导
                   </button>
                   <button
                     className="example-btn"
                     onClick={() => setInputValue('欧姆定律是什么？')}
+                    disabled={streaming}
                   >
                     欧姆定律
                   </button>
                 </div>
               </div>
             ) : (
-              messages.map((msg, index) => (
-                <ChatMessage
-                  key={index}
-                  message={msg}
-                />
-              ))
-            )}
-
-            {isLoading && (
-              <div className="message assistant">
-                <div className="message-avatar">AI</div>
-                <div className="message-content">
-                  <div className="loading-spinner" />
-                </div>
-              </div>
+              <>
+                {displayMessages.map((msg, index) => {
+                  // 判断是否是最后一条消息且正在流式输出
+                  const isLastStreaming = streaming && index === displayMessages.length - 1;
+                  return (
+                    <ChatMessage
+                      key={index}
+                      message={msg}
+                      isStreaming={isLastStreaming}
+                      pendingFormula={pendingFormula}
+                    />
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </>
             )}
 
             {error && (
@@ -160,17 +238,29 @@ function HomePage() {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="输入你的问题... (Shift+Enter 换行)"
+              placeholder="输入你的问题... (Shift+Enter 换行, 流式中回车停止生成)"
               rows={2}
-              disabled={isLoading}
+              disabled={streaming}
             />
-            <button
-              className="send-button"
-              onClick={handleSendMessage}
-              disabled={isLoading || !inputValue.trim()}
-            >
-              <Send size={20} />
-            </button>
+            {streaming ? (
+              // 停止生成按钮
+              <button
+                className="stop-button"
+                onClick={handleStopGeneration}
+                title="停止生成"
+              >
+                <Square size={20} fill="currentColor" />
+              </button>
+            ) : (
+              // 发送按钮
+              <button
+                className="send-button"
+                onClick={handleSendMessage}
+                disabled={!inputValue.trim()}
+              >
+                <Send size={20} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -208,6 +298,9 @@ function HomePage() {
               </a>
               <a href="/visual/mechanics" className="quick-link">
                 力学可视化 →
+              </a>
+              <a href="/visual/mechanics/force-interactive" className="quick-link">
+                交互式受力分析 →
               </a>
               <a href="/visual/electromagnetism" className="quick-link">
                 电磁学可视化 →

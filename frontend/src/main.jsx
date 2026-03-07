@@ -9,7 +9,9 @@ import App from './App';
 import router from './router';
 import './index.css';
 
-// MathJax 配置（用于物理公式渲染）
+// 注意：KaTeX CSS 通过 index.html 引入
+
+// MathJax 配置（用于可视化模块的公式渲染）
 window.MathJax = {
   tex: {
     inlineMath: [['$', '$'], ['\\(', '\\)']],
@@ -39,11 +41,9 @@ const loadMathJax = () => {
 // 渲染应用
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
-  <React.StrictMode>
-    <RouterProvider router={router}>
-      <App />
-    </RouterProvider>
-  </React.StrictMode>
+  <RouterProvider router={router}>
+    <App />
+  </RouterProvider>
 );
 
 // 加载 MathJax

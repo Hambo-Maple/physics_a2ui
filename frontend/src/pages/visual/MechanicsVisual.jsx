@@ -3,9 +3,9 @@
 // 功能：独立访问，无需对话上下文，支持多种力学场景
 // ========================================
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Play, Pause, RotateCcw, Download, Settings } from 'lucide-react';
+import { ArrowLeft, Play, Pause, RotateCcw, Download, Settings, ZoomIn } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { visualAPI } from '@api';
 import { useVisualStore } from '@store';
@@ -49,12 +49,15 @@ function MechanicsVisual() {
   // 从 URL 或默认获取当前场景
   const currentScenarioId = scenarioParam || 'projectile';
 
+  // **关键修改点**：从store获取更多状态（loading, error）
   const {
     parameters,
     setParameters,
     resetParameters,
     setVisualizationData,
     visualizationData,
+    loading,
+    error,
     setLoading,
     setError,
     clearError,
@@ -63,19 +66,64 @@ function MechanicsVisual() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [showParams, setShowParams] = useState(true);
 
+  // **新增**：图表组件的 ref，用于调用重置比例尺方法
+  const chartRef = useRef(null);
+
   const scenarioConfig = SCENARIOS[currentScenarioId];
   const ScenarioComponent = scenarioConfig?.component;
 
-  // 初始化参数
+  // **新增**：重置比例尺到自适应
+  const handleResetZoom = () => {
+    if (chartRef.current && chartRef.current.resetZoom) {
+      chartRef.current.resetZoom();
+    }
+  };
+
+  // 初始化参数 - **修复时序问题**
   useEffect(() => {
     if (scenarioConfig) {
-      setParameters(scenarioConfig.defaultParams);
+      const defaultParams = scenarioConfig.defaultParams;
+      setParameters(defaultParams);
+      console.log('[初始化] 设置默认参数:', defaultParams);
     }
-  }, [currentScenarioId, scenarioConfig]);
+  }, [currentScenarioId]);
 
   // 更新可视化数据
-  const updateVisualization = async () => {
+  // **关键修改点**：添加详细的错误处理和参数验证
+  const updateVisualization = async (paramsToUse = null) => {
     if (!scenarioConfig) return;
+
+    // **修复**：优先使用传入的参数，如果没有则使用场景默认参数，最后才用 store 中的参数
+    const effectiveParams = paramsToUse || scenarioConfig.defaultParams || parameters;
+
+    console.log('[API调用] paramsToUse:', paramsToUse);
+    console.log('[API调用] scenarioConfig.defaultParams:', scenarioConfig.defaultParams);
+    console.log('[API调用] parameters:', parameters);
+    console.log('[API调用] effectiveParams:', effectiveParams);
+
+    // **关键修改点**：参数验证（针对平抛运动场景）
+    if (currentScenarioId === 'projectile') {
+      const { v0, angle, height, g } = effectiveParams;
+      console.log('[验证] v0:', v0, 'angle:', angle, 'height:', height, 'g:', g);
+
+      if (!v0 || v0 <= 0) {
+        console.error('[验证失败] v0 无效:', v0);
+        setError('初速度必须大于 0');
+        return;
+      }
+      if (angle < 0 || angle > 90) {
+        setError('发射角度必须在 0-90 度之间');
+        return;
+      }
+      if (height < 0) {
+        setError('初始高度不能为负数');
+        return;
+      }
+      if (g <= 0) {
+        setError('重力加速度必须大于 0');
+        return;
+      }
+    }
 
     setLoading(true);
     clearError();
@@ -84,29 +132,38 @@ function MechanicsVisual() {
       let data;
       switch (currentScenarioId) {
         case 'projectile':
-          data = await visualAPI.getProjectileMotion(parameters);
+          data = await visualAPI.getProjectileMotion(effectiveParams);
           break;
         case 'force-analysis':
-          data = await visualAPI.getForceAnalysis(parameters);
+          data = await visualAPI.getForceAnalysis(effectiveParams);
           break;
         case 'newton':
-          data = await visualAPI.getNewtonLawsDemo(parameters.lawType);
+          data = await visualAPI.getNewtonLawsDemo(effectiveParams.lawType);
           break;
         default:
           throw new Error('未知场景');
       }
 
+      // **关键修改点**：记录后端返回数据用于调试
+      console.log('[平抛运动] 后端返回数据:', data);
+
       setVisualizationData(data);
     } catch (err) {
-      setError(err.message || '获取可视化数据失败');
+      // **关键修改点**：详细错误信息
+      console.error('[平抛运动] API调用失败:', err);
+      const errorMsg = err.response?.data?.detail || err.message || '无法连接到后端服务，请确认后端已启动';
+      setError(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
-  // 初始加载
+  // **修复**：初始加载 - 当场景改变时重新加载数据
+  // 不依赖 parameters，直接使用场景的默认参数
   useEffect(() => {
-    updateVisualization();
+    if (scenarioConfig && scenarioConfig.defaultParams) {
+      updateVisualization(scenarioConfig.defaultParams);
+    }
   }, [currentScenarioId]);
 
   // 处理参数变化
@@ -157,13 +214,25 @@ function MechanicsVisual() {
           返回
         </Link>
         <h1>力学可视化 - {scenarioConfig.name}</h1>
-        <button
-          className="icon-button"
-          onClick={() => setShowParams(!showParams)}
-          title="参数设置"
-        >
-          <Settings size={20} />
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem', marginLeft: 'auto' }}>
+          {/* **新增**：比例尺自适应按钮（仅平抛运动） */}
+          {currentScenarioId === 'projectile' && (
+            <button
+              className="icon-button"
+              onClick={handleResetZoom}
+              title="比例尺自适应"
+            >
+              <ZoomIn size={20} />
+            </button>
+          )}
+          <button
+            className="icon-button"
+            onClick={() => setShowParams(!showParams)}
+            title="参数设置"
+          >
+            <Settings size={20} />
+          </button>
+        </div>
       </div>
 
       <div className="visual-content">
@@ -171,6 +240,14 @@ function MechanicsVisual() {
         {showParams && scenarioConfig.paramSchema && (
           <aside className="params-panel">
             <h3>参数设置</h3>
+            {/* **关键修改点**：添加错误显示区域 */}
+            {error && currentScenarioId === 'projectile' && (
+              <div className="params-error">
+                <span className="error-icon">⚠️</span>
+                <span className="error-text">{error}</span>
+              </div>
+            )}
+
             <div className="params-list">
               {scenarioConfig.paramSchema.map((param) => (
                 <div key={param.key} className="param-item">
@@ -183,7 +260,7 @@ function MechanicsVisual() {
                       min={param.min}
                       max={param.max}
                       step={param.step}
-                      value={parameters[param.key] || param.min}
+                      value={parameters[param.key] ?? scenarioConfig.defaultParams?.[param.key] ?? param.min}
                       onChange={(e) => handleParamChange(param.key, e.target.value)}
                     />
                     <input
@@ -191,20 +268,29 @@ function MechanicsVisual() {
                       min={param.min}
                       max={param.max}
                       step={param.step}
-                      value={parameters[param.key] || param.min}
+                      value={parameters[param.key] ?? scenarioConfig.defaultParams?.[param.key] ?? param.min}
                       onChange={(e) => handleParamChange(param.key, e.target.value)}
                       className="param-number"
                     />
                   </div>
+                  {/* **关键修改点**：显示参数范围提示 */}
+                  <span className="param-hint">
+                    范围: {param.min} - {param.max} {param.unit}
+                  </span>
                 </div>
               ))}
             </div>
 
             <div className="params-actions">
-              <button className="btn btn-primary" onClick={updateVisualization}>
-                更新
+              {/* **修复**：点击更新时合并默认参数和当前参数 */}
+              <button
+                className="btn btn-primary"
+                onClick={() => updateVisualization({ ...scenarioConfig.defaultParams, ...parameters })}
+                disabled={loading}
+              >
+                {loading ? '加载中...' : '更新'}
               </button>
-              <button className="btn btn-secondary" onClick={handleReset}>
+              <button className="btn btn-secondary" onClick={handleReset} disabled={loading}>
                 <RotateCcw size={16} />
                 重置
               </button>
@@ -218,7 +304,19 @@ function MechanicsVisual() {
 
         {/* 可视化展示区域 */}
         <main className="visual-display">
-          {ScenarioComponent && (
+          {/* **关键修改点**：传递loading和error状态给子组件 */}
+          {ScenarioComponent && currentScenarioId === 'projectile' && (
+            <ScenarioComponent
+              ref={chartRef}
+              data={visualizationData}
+              isLoading={loading}
+              error={error}
+              isPlaying={isPlaying}
+              onPlayPause={() => setIsPlaying(!isPlaying)}
+            />
+          )}
+          {/* 其他场景保持原有传参方式 */}
+          {ScenarioComponent && currentScenarioId !== 'projectile' && (
             <ScenarioComponent
               data={visualizationData}
               isPlaying={isPlaying}

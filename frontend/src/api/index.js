@@ -47,7 +47,7 @@ apiClient.interceptors.response.use(
 
 export const chatAPI = {
   /**
-   * 发送聊天消息
+   * 发送聊天消息（同步模式）
    * @param {string} message - 用户消息
    * @param {boolean} useRag - 是否使用 RAG
    */
@@ -57,6 +57,130 @@ export const chatAPI = {
       use_rag: useRag,
       stream: false,
     });
+  },
+
+  /**
+   * 流式发送聊天消息 (SSE)
+   * 使用 fetch 实现 SSE 客户端，支持 POST 请求和手动断连
+   *
+   * @param {string} message - 用户消息
+   * @param {boolean} useRag - 是否使用 RAG
+   * @param {Object} callbacks - 回调函数
+   * @param {Function} callbacks.onChunk - 接收内容块 (chunk: string) => void
+   * @param {Function} callbacks.onComplete - 流式完成 (data: { content, visualizationSuggestion, contextLength }) => void
+   * @param {Function} callbacks.onError - 错误处理 (error: Error) => void
+   * @returns {AbortController} - 用于取消请求的控制器
+   */
+  sendMessageStream: (message, useRag = false, callbacks = {}) => {
+    const { onChunk, onComplete, onError } = callbacks;
+    const controller = new AbortController();
+
+    // 累积完整内容
+    let accumulatedContent = '';
+    let visualizationSuggestion = null;
+    let contextLength = null;
+
+    fetch(`${API_BASE_URL}/chat/message/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message,
+        use_rag: useRag,
+      }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        // 读取流式响应
+        while (true) {
+          const { done, value } = await reader.read();
+
+          if (done) break;
+
+          // 解码并解析 SSE 事件
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+
+              // 忽略 keep-alive ping
+              if (data === ':ping') continue;
+
+              try {
+                const event = JSON.parse(data);
+
+                // 调试日志
+                console.log('[SSE Event]', event.type, event.type === 'chunk' ? event.content.slice(0, 50) : event);
+
+                switch (event.type) {
+                  case 'chunk':
+                    // 内容块
+                    accumulatedContent += event.content;
+                    onChunk?.(event.content);
+                    break;
+
+                  case 'visualization_suggestion':
+                    // 可视化建议
+                    visualizationSuggestion = {
+                      category: event.category,
+                      scenario: event.scenario,
+                      route: event.route,
+                    };
+                    break;
+
+                  case 'context_length':
+                    // 上下文长度
+                    contextLength = event.value;
+                    break;
+
+                  case 'final_content':
+                    // 后端处理后的完整内容（替换前端累积的原始内容）
+                    console.log('[SSE] Final content received, length:', event.content.length);
+                    accumulatedContent = event.content;
+                    break;
+
+                  case 'done':
+                    // 完成 - 使用处理后的内容
+                    console.log('[SSE] Done, calling onComplete with content length:', accumulatedContent.length);
+                    onComplete?.({
+                      content: accumulatedContent,
+                      visualizationSuggestion,
+                      contextLength,
+                    });
+                    break;
+
+                  case 'error':
+                    // 错误
+                    onError?.(new Error(event.message));
+                    return;
+                }
+              } catch (e) {
+                console.warn('[SSE] Failed to parse event:', data, e);
+              }
+            }
+          }
+        }
+      })
+      .catch((error) => {
+        if (error.name === 'AbortError') {
+          console.log('[SSE] Connection aborted by user');
+        } else {
+          console.error('[SSE] Error:', error);
+          onError?.(error);
+        }
+      });
+
+    return controller;
   },
 
   /**
@@ -210,6 +334,26 @@ export const visualAPI = {
     return apiClient.get('/visual/electromagnetism/ohm', {
       params: { voltage, resistance },
     });
+  },
+
+  /**
+   * 计算电磁场中带电粒子运动轨迹
+   * @param {Object} params - Electromagnetic path parameters
+   * @param {string} params.field_type - Field type: uniform-electric/uniform-magnetic/combined/point-charge
+   * @param {Array} params.E_vector - Electric field [Ex, Ey, Ez] (N/C)
+   * @param {Array} params.B_vector - Magnetic field [Bx, By, Bz] (T)
+   * @param {number} params.particle_q - Particle charge (C)
+   * @param {number} params.particle_m - Particle mass (kg)
+   * @param {Array} params.v0_vector - Initial velocity [vx, vy, vz] (m/s)
+   * @param {Array} params.pos0_vector - Initial position [x, y, z] (m)
+   * @param {number} params.dt - Time step (s)
+   * @param {number} params.max_steps - Maximum steps
+   * @param {number} params.canvas_width - Canvas width (px)
+   * @param {number} params.canvas_height - Canvas height (px)
+   * @returns {Promise} Trajectory data with points, velocities, forces, derived values
+   */
+  getElectromagneticPath: async (params) => {
+    return apiClient.post('/visual/electromagnetism/electromagnetic-path', params);
   },
 };
 

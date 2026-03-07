@@ -379,3 +379,249 @@
 .spin {
   animation: spin 1s linear infinite;
 }
+
+/* ========================================
+ * KaTeX 公式样式
+ * ======================================== */
+
+/* KaTeX 容器 */
+.katex-display {
+  margin: 1rem 0;
+  overflow: visible;
+  padding: 0.5rem 0;
+}
+
+/* 行内公式 */
+.katex {
+  font-size: 1em;
+  color: inherit;
+}
+
+/* 块级公式容器：水平居中 */
+.message-body .katex-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: visible;
+}
+
+/* KaTeX 内部元素 */
+.katex-display > .katex > .katex-html {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+}
+
+/* 公式字体大小适配 a2ui */
+.katex .fontsize-ensurer {
+  /* 继承父元素字体大小 */
+  font-size: inherit;
+}
+
+/* ========================================
+ * 流式输出样式
+ * ======================================== */
+
+/* 流式光标动画 */
+.streaming-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  background-color: var(--primary-color);
+  margin-left: 2px;
+  animation: blink 1s step-end infinite;
+  vertical-align: text-bottom;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* 脉冲动画（用于流式指示器） */
+.a2-animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ========================================
+ * 停止生成按钮
+ * ======================================== */
+
+.stop-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background-color: #ef4444;
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.stop-button:hover {
+  background-color: #dc2626;
+}
+
+.stop-button:disabled {
+  background-color: var(--border-color);
+  cursor: not-allowed;
+}
+
+/* ========================================
+ * a2ui 工具类扩展
+ * 这些类名配合 a2ui 使用
+ * ======================================== */
+
+/* 最大宽度百分比 */
+.a2-max-w-80pc {
+  max-width: 80%;
+}
+
+/* 最大宽度百分比 */
+.a2-max-w-100pc {
+  max-width: 100%;
+}
+
+/* 圆角 50%（圆形） */
+.a2-br-50pc {
+  border-radius: 50%;
+}
+
+/* 圆角 1px */
+.a2-br-1 {
+  border-radius: 1px;
+}
+
+/* 字体等宽 */
+.a2-font-mono {
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+}
+
+/* 字重 500 */
+.a2-fw-500 {
+  font-weight: 500;
+}
+
+/* 字重 600 */
+.a2-fw-600 {
+  font-weight: 600;
+}
+
+/* 行高 relaxed */
+.a2-lh-relaxed {
+  line-height: 1.6;
+}
+
+/* 内边距 0.5 */
+.a2-py-0_5 {
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
+}
+
+/* 文本颜色灰度 */
+.a2-c-n10 { color: hsl(210, 20%, 98%); }
+.a2-c-n90 { color: hsl(210, 20%, 30%); }
+
+/* 背景颜色灰度 */
+.a2-bg-n0 { background-color: hsl(0, 0%, 100%); }  /* 纯白 */
+.a2-c-n30 { color: hsl(210, 20%, 90%); }
+.a2-c-n50 { color: hsl(210, 20%, 70%); }
+.a2-c-n60 { color: hsl(210, 20%, 60%); }
+.a2-c-n70 { color: hsl(210, 20%, 50%); }
+.a2-c-n90 { color: hsl(210, 20%, 30%); }
+
+/* 警告色（用于未闭合公式） */
+.a2-bg-warning-10 { background-color: hsl(40, 90%, 95%); }
+.a2-c-warning-50 { color: hsl(40, 90%, 50%); }
+.a2-c-warning-60 { color: hsl(40, 90%, 40%); }
+.a2-c-warning-70 { color: hsl(40, 90%, 30%); }
+.a2-bc-warning-30 { border-color: hsl(40, 90%, 70%); }
+
+/* 文本尺寸映射（对应 a2ui） */
+.a2-text-bs { font-size: 0.875rem; }
+.a2-text-bm { font-size: 0.9375rem; }
+.a2-text-hs { font-size: 1.5rem; }
+.a2-text-tl { font-size: 1.25rem; }
+.a2-text-tm { font-size: 1.125rem; }
+
+/* 间距映射（对应 a2ui 4px 基准） */
+.a2-mt-0 { margin-top: 0; }
+.a2-mb-1 { margin-bottom: 0.25rem; }
+.a2-mb-2 { margin-bottom: 0.5rem; }
+.a2-mb-4 { margin-bottom: 1rem; }
+.a2-my-4 { margin-top: 1rem; margin-bottom: 1rem; }
+.a2-mr-4 { margin-right: 1rem; }
+.a2-mr-auto { margin-right: auto; }
+
+.a2-px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+.a2-px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+.a2-px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+.a2-py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.a2-py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+
+.a2-pl-4 { padding-left: 1rem; }
+
+.a2-gap-2 { gap: 0.5rem; }
+.a2-gap-3 { gap: 0.75rem; }
+.a2-gap-4 { gap: 1rem; }
+
+.a2-w-2 { width: 0.5rem; }
+.a2-w-8 { width: 2rem; }
+.a2-w-full { width: 100%; }
+
+.a2-h-2 { height: 0.5rem; }
+.a2-h-8 { height: 2rem; }
+
+/* 文本对齐 */
+.a2-jc-center { justify-content: center; }
+.a2-jc-start { justify-content: flex-start; }
+.a2-jc-end { justify-content: flex-end; }
+
+.a2-al-center { align-items: center; }
+.a2-al-start { align-items: flex-start; }
+.a2-al-stretch { align-items: stretch; }
+
+/* 边框 */
+.a2-bc-n10 { border-color: hsl(210, 20%, 98%); }
+.a2-bc-n30 { border-color: hsl(210, 20%, 90%); }
+.a2-bc-n60 { border-color: hsl(210, 20%, 60%); }
+
+/* 背景 */
+.a2-bg-n10 { background-color: hsl(210, 20%, 98%); }
+.a2-bg-primary { background-color: hsl(220, 80%, 50%); }
+.a2-bg-primary-foreground { background-color: hsl(220, 80%, 98%); }
+.a2-bg-primary-50 { background-color: hsl(220, 80%, 95%); }
+
+/* 文本颜色 */
+.a2-text-primary { color: hsl(220, 80%, 50%); }
+.a2-text-primary-foreground { color: hsl(220, 80%, 10%); }
+
+/* 内边距 */
+.a2-p-0 { padding: 0; }
+.a2-p-2 { padding: 0.5rem; }
+.a2-p-3 { padding: 0.75rem; }
+.a2-p-4 { padding: 1rem; }
+
+/* 外边距 */
+.a2-ml-auto { margin-left: auto; }
+
+/* 溢出 */
+.a2-overflow-x-auto { overflow-x: auto; }
+
+/* 定位 */
+.a2-pos-rel { position: relative; }
+
+/* 透明度 */
+.a1-c-warning-50 { color: hsl(40, 90%, 50%); }

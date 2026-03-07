@@ -66,6 +66,8 @@ function ElectromagnetismVisual() {
     resetParameters,
     setVisualizationData,
     visualizationData,
+    loading,
+    error,
     setLoading,
     setError,
     clearError,
@@ -76,16 +78,23 @@ function ElectromagnetismVisual() {
   const scenarioConfig = SCENARIOS[currentScenarioId];
   const ScenarioComponent = scenarioConfig?.component;
 
-  // 初始化参数
+  // 初始化参数 - **修复时序问题**
   useEffect(() => {
     if (scenarioConfig) {
-      setParameters(scenarioConfig.defaultParams);
+      const defaultParams = scenarioConfig.defaultParams;
+      setParameters(defaultParams);
+      console.log('[电磁学-初始化] 设置默认参数:', defaultParams);
     }
-  }, [currentScenarioId, scenarioConfig]);
+  }, [currentScenarioId]);
 
-  // 更新可视化数据
-  const updateVisualization = async () => {
+  // 更新可视化数据 - **修复时序问题**
+  const updateVisualization = async (paramsToUse = null) => {
     if (!scenarioConfig) return;
+
+    // **修复**：使用传入的参数或当前 store 中的参数
+    const effectiveParams = paramsToUse || parameters;
+
+    console.log('[电磁学-API调用] 当前参数:', effectiveParams);
 
     setLoading(true);
     clearError();
@@ -94,29 +103,34 @@ function ElectromagnetismVisual() {
       let data;
       switch (currentScenarioId) {
         case 'electric-field':
-          data = await visualAPI.getElectricField(parameters);
+          data = await visualAPI.getElectricField(effectiveParams);
           break;
         case 'circuit':
-          data = await visualAPI.getCircuitSimulation(parameters);
+          data = await visualAPI.getCircuitSimulation(effectiveParams);
           break;
         case 'ohm':
-          data = await visualAPI.getOhmLawDemo(parameters);
+          data = await visualAPI.getOhmLawDemo(effectiveParams);
           break;
         default:
           throw new Error('未知场景');
       }
 
+      console.log('[电磁学] 后端返回数据:', data);
       setVisualizationData(data);
     } catch (err) {
-      setError(err.message || '获取可视化数据失败');
+      console.error('[电磁学] API调用失败:', err);
+      const errorMsg = err.response?.data?.detail || err.message || '无法连接到后端服务';
+      setError(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
-  // 初始加载
+  // **修复**：初始加载 - 直接使用场景默认参数
   useEffect(() => {
-    updateVisualization();
+    if (scenarioConfig && scenarioConfig.defaultParams) {
+      updateVisualization(scenarioConfig.defaultParams);
+    }
   }, [currentScenarioId]);
 
   // 处理参数变化
@@ -247,7 +261,14 @@ function ElectromagnetismVisual() {
 
         {/* 可视化展示区域 */}
         <main className="visual-display">
-          {ScenarioComponent && (
+          {ScenarioComponent && currentScenarioId === 'ohm' && (
+            <ScenarioComponent
+              data={visualizationData}
+              isLoading={loading}
+              error={error}
+            />
+          )}
+          {ScenarioComponent && currentScenarioId !== 'ohm' && (
             <ScenarioComponent
               data={visualizationData}
               params={parameters}

@@ -146,9 +146,11 @@
  * ======================================== */
 
 .visual-page {
-  height: 100%;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  /* 创建层叠上下文 */
+  position: relative;
 }
 
 .visual-header {
@@ -177,6 +179,31 @@
   background-color: var(--bg-tertiary);
 }
 
+/* 图标按钮样式 */
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.icon-button:hover {
+  background-color: var(--bg-tertiary);
+  border-color: var(--primary-color);
+}
+
+.icon-button:active {
+  transform: scale(0.95);
+}
+
 .visual-header h1 {
   flex: 1;
   font-size: 1.25rem;
@@ -186,18 +213,26 @@
 .visual-content {
   flex: 1;
   display: flex;
+  flex-direction: row; /* 明确设置为横向布局 */
+  flex-wrap: nowrap; /* 禁止换行 */
   overflow: hidden;
+  /* 创建层叠上下文 */
+  position: relative;
+  z-index: 1;
 }
 
 /* 参数面板 */
 .params-panel {
-  width: 300px;
+  width: 280px;
   background-color: var(--bg-primary);
   border-right: 1px solid var(--border-color);
   padding: 1rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
 }
 
 .params-panel h3 {
@@ -229,10 +264,60 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  pointer-events: auto;
+  position: relative;
+  z-index: 20;
 }
 
 .param-control input[type="range"] {
   flex: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  min-height: 20px;
+  height: 20px;
+  /* 确保 range 输入在所有浏览器中可交互 */
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+/* WebKit 浏览器的滑块轨道 */
+.param-control input[type="range"]::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 8px;
+  cursor: pointer;
+  background: #ddd;
+  border-radius: 4px;
+}
+
+/* WebKit 浏览器的滑块 */
+.param-control input[type="range"]::-webkit-slider-thumb {
+  height: 20px;
+  width: 20px;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
+  -webkit-appearance: none;
+  margin-top: -6px;
+}
+
+/* Firefox 的滑块轨道 */
+.param-control input[type="range"]::-moz-range-track {
+  width: 100%;
+  height: 8px;
+  cursor: pointer;
+  background: #ddd;
+  border-radius: 4px;
+}
+
+/* Firefox 的滑块 */
+.param-control input[type="range"]::-moz-range-thumb {
+  height: 20px;
+  width: 20px;
+  border: none;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
 }
 
 .param-number {
@@ -242,6 +327,10 @@
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   text-align: center;
+  pointer-events: auto;
+  cursor: text;
+  position: relative;
+  z-index: 20;
 }
 
 .param-select {
@@ -277,6 +366,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  /* 确保正确的定位上下文 */
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
 }
 
 .visual-display-content {
@@ -705,9 +798,23 @@
  * 响应式
  * ======================================== */
 
+/* 大屏幕：确保左右布局 */
+@media (min-width: 769px) {
+  .visual-content {
+    flex-direction: row !important;
+  }
+
+  .params-panel {
+    width: 280px;
+    min-width: 280px;
+    max-width: 280px;
+  }
+}
+
+/* 小屏幕：上下布局 */
 @media (max-width: 768px) {
   .visual-content {
-    flex-direction: column;
+    flex-direction: column !important;
   }
 
   .params-panel {
@@ -747,4 +854,496 @@
   .resistors-table td {
     padding: 0.25rem;
   }
+}
+
+/* ========================================
+ * **关键修改点**：新增样式 - 错误提示和参数范围
+ * ======================================== */
+
+/* 参数面板错误显示 */
+.params-error {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+}
+
+.params-error .error-icon {
+  font-size: 1rem;
+}
+
+.params-error .error-text {
+  font-size: 0.875rem;
+  color: #dc2626;
+}
+
+/* 参数范围提示 */
+.param-hint {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-top: -0.25rem;
+}
+
+/* 加载状态 */
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+/* 错误提示区域 */
+.error-hint {
+  padding: 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  margin-top: 1rem;
+}
+
+.error-hint p {
+  margin: 0 0 0.5rem 0;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.error-hint ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.error-hint li {
+  margin-bottom: 0.25rem;
+}
+
+/* 按钮禁用状态 */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ========================================
+ * **关键修改点**：错误提示框样式（替代a2ui Alert）
+ * ======================================== */
+
+.alert-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+}
+
+.alert-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.alert-content {
+  flex: 1;
+}
+
+.alert-title {
+  font-weight: 600;
+  color: #dc2626;
+  margin-bottom: 0.25rem;
+}
+
+.alert-description {
+  font-size: 0.875rem;
+  color: #991b1b;
+}
+
+/* ========================================
+ * 交互式受力分析样式
+ * ======================================== */
+
+/* 控制面板容器 */
+.force-control-panel {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  /* 确保可交互 */
+  position: relative;
+  z-index: 10;
+  pointer-events: auto;
+}
+
+.force-analysis-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.force-analysis-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.force-analysis-sidebar {
+  width: 280px;
+  min-width: 280px;
+}
+
+.force-canvas-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: var(--bg-secondary);
+  overflow: hidden;
+}
+
+/* Tab 样式 */
+.tab-header {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+}
+
+.tab-button {
+  flex: 1;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-button:hover {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.tab-button.active {
+  background-color: var(--primary-color);
+  color: white;
+}
+
+.tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: calc(100vh - 250px);
+  overflow-y: auto;
+}
+
+/* 参数区块 */
+.param-section {
+  padding: 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  pointer-events: auto;
+  position: relative;
+  z-index: 15;
+}
+
+.param-section h4 {
+  margin: 0 0 1rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.section-header h4 {
+  margin: 0;
+}
+
+/* 力列表 */
+.force-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.force-empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.force-empty-hint {
+  font-size: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.force-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.force-item:hover {
+  border-color: var(--primary-color);
+}
+
+.force-item.selected {
+  border-color: var(--primary-color);
+  background-color: rgba(59, 130, 246, 0.05);
+}
+
+.force-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.force-name {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.force-type {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.force-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.force-control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.force-control-row label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  min-width: 40px;
+}
+
+.param-number-small {
+  width: 60px;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* 图标按钮 */
+.icon-button-small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.icon-button-small:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--primary-color);
+}
+
+.icon-button-small:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.icon-button-small.btn-danger {
+  color: var(--danger-color);
+}
+
+.icon-button-small.btn-danger:hover {
+  background-color: #fef2f2;
+  border-color: var(--danger-color);
+}
+
+/* 模拟控制 */
+.simulation-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.simulation-time {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* 公式显示 */
+.formula-display {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.formula-item {
+  font-size: 0.75rem;
+  font-family: 'Consolas', 'Monaco', monospace;
+  color: var(--text-secondary);
+  padding: 0.5rem;
+  background-color: var(--bg-primary);
+  border-radius: var(--radius-sm);
+}
+
+/* 数据网格 */
+.data-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.data-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  background-color: var(--bg-primary);
+  border-radius: var(--radius-sm);
+}
+
+.data-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.data-value {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* 图表类型切换 */
+.chart-type-toggle {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.chart-type-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-primary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.chart-type-btn:hover {
+  background-color: var(--bg-tertiary);
+}
+
+.chart-type-btn.active {
+  background-color: var(--primary-color);
+  color: white;
+  border-color: var(--primary-color);
+}
+
+/* 轨迹图表 */
+.trajectory-chart {
+  min-height: 200px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chart-empty {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.chart-placeholder {
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.chart-hint {
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+/* 操作提示 */
+.force-analysis-tips {
+  padding: 1rem 1.5rem;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+}
+
+.force-analysis-tips h4 {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.force-analysis-tips ul {
+  margin: 0;
+  padding-left: 1.5rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.force-analysis-tips li {
+  margin-bottom: 0.25rem;
+}
+
+.btn-small {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* ========================================
+ * 力图表样式
+ * ======================================== */
+
+.force-chart-container {
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
 }

@@ -3,7 +3,12 @@
 # 功能：处理对话相关的 API 请求
 # ========================================
 
+import asyncio
+import json
+from datetime import datetime
+
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
@@ -227,6 +232,107 @@ async def set_context_length(request: SetContextLengthRequest):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="设置记忆长度时发生错误"
+        )
+
+
+# ========================================
+# SSE 流式端点
+# ========================================
+
+@router.post("/message/stream", status_code=status.HTTP_200_OK)
+async def send_message_stream(request: ChatMessageRequest):
+    """
+    流式发送聊天消息 (SSE)
+
+    功能：
+    - 使用 Server-Sent Events 实时推送 LLM 响应
+    - 支持 RAG 检索增强
+    - keep-alive 心跳防止连接超时
+
+    SSE 事件格式：
+    - data: {"type": "chunk", "content": "...", "done": false}
+    - data: {"type": "visualization_suggestion", "category": "...", "scenario": "...", "route": "...", "done": false}
+    - data: {"type": "context_length", "value": N, "done": false}
+    - data: {"type": "done", "done": true}
+    - data: {"type": "error", "message": "...", "done": true}
+
+    Args:
+        request: 聊天消息请求
+
+    Returns:
+        StreamingResponse: SSE 流式响应
+    """
+    try:
+        logger.info(f"收到流式聊天消息: {request.message[:50]}...")
+
+        # 获取 LLM 客户端
+        llm_client = get_llm_client()
+
+        # 如果启用 RAG，先进行检索
+        rag_context = None
+        if request.use_rag:
+            rag_service = get_rag_service()
+            if rag_service.is_enabled():
+                rag_results = await rag_service.search(request.message, top_k=3)
+                if rag_results:
+                    # 组合检索结果
+                    rag_context = "\n\n".join([
+                        f"【{result.source}】相关度 {result.relevance:.2f}:\n{result.content}"
+                        for result in rag_results
+                    ])
+                    logger.info(f"RAG 检索到 {len(rag_results)} 个结果")
+
+        async def event_generator():
+            """SSE 事件生成器"""
+            try:
+                # 流式处理 LLM 响应
+                async for chunk in llm_client.chat_stream(
+                    user_message=request.message,
+                    use_rag=request.use_rag,
+                    rag_context=rag_context
+                ):
+                    # 发送数据块
+                    yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+
+                    # 如果是完成或错误信号，退出
+                    if chunk.get("done", False):
+                        break
+
+            except asyncio.CancelledError:
+                # 客户端断开连接
+                logger.info("SSE 连接被客户端关闭")
+                raise
+            except Exception as e:
+                logger.error(f"流式处理错误: {str(e)}")
+                yield f"data: {json.dumps({'type': 'error', 'message': str(e), 'done': True}, ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",  # 禁用 nginx 缓冲
+            }
+        )
+
+    except LLMException as e:
+        logger.error(f"LLM 错误: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"LLM 服务暂时不可用: {str(e)}"
+        )
+    except ValidationException as e:
+        logger.warning(f"验证错误: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error(f"处理流式消息失败: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="处理流式消息时发生错误"
         )
 
 

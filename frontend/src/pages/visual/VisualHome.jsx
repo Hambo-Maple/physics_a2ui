@@ -17,6 +17,7 @@ function VisualHome() {
       scenarios: [
         { id: 'projectile', name: '平抛运动', description: '模拟物体平抛运动轨迹' },
         { id: 'force-analysis', name: '受力分析', description: '分析物体受力情况' },
+        { id: 'force-interactive', name: '交互式受力分析', description: '交互式探索物体受力与运动', isDirect: true },
         { id: 'newton', name: '牛顿定律', description: '牛顿三大定律演示' },
       ],
     },
@@ -57,7 +58,7 @@ function VisualHome() {
                 {category.scenarios.map((scenario) => (
                   <li key={scenario.id} className="scenario-item">
                     <Link
-                      to={`/visual/${category.id}`}
+                      to={scenario.isDirect ? `/visual/${category.id}/${scenario.id}` : `/visual/${category.id}`}
                       className="scenario-link"
                     >
                       <div className="scenario-info">

@@ -12,7 +12,8 @@ from core.visual_gen import (
     ProjectileParams,
     ForceAnalysisParams,
     ElectricFieldParams,
-    CircuitParams
+    CircuitParams,
+    ElectromagneticPathParams
 )
 from utils.exceptions import VisualizationException, ValidationException
 from utils.logger import get_logger
@@ -269,6 +270,78 @@ async def get_ohm_law_demo(
         )
 
 
+@router.post("/electromagnetism/electromagnetic-path")
+async def get_electromagnetic_path(params: ElectromagneticPathParams):
+    """
+    计算电磁场中带电粒子运动轨迹
+
+    请求体:
+    - field_type: 场类型 (uniform-electric/uniform-magnetic/combined/point-charge)
+    - E_vector: 电场强度矢量 [Ex, Ey, Ez] (N/C)
+    - B_vector: 磁感应强度矢量 [Bx, By, Bz] (T)
+    - particle_q: 粒子电荷量 (C)
+    - particle_m: 粒子质量 (kg)
+    - v0_vector: 初始速度矢量 [vx, vy, vz] (m/s)
+    - pos0_vector: 初始位置矢量 [x, y, z] (m)
+    - dt: 时间步长 (s)，默认 1e-9
+    - max_steps: 最大步数，默认 10000
+    - canvas_width: 画布宽度 (px)，默认 800
+    - canvas_height: 画布高度 (px)，默认 600
+
+    返回:
+    - points: 轨迹点数组 [{x, y, z, t}, ...]
+    - velocities: 速度数组 [{vx, vy, vz, v_mag}, ...]
+    - forces: 受力数组 [{Fx, Fy, Fz, F_mag}, ...]
+    - derived: 理论值 {gyroradius, period, angular_frequency}
+    - warnings: 警告信息列表
+    - is_out_of_bounds: 是否超出边界
+    - metadata: 元数据 (积分方法、步数、坐标映射等)
+    - formulas: 相关物理公式
+
+    示例:
+    ```json
+    {
+      "field_type": "uniform-magnetic",
+      "E_vector": [0, 0, 0],
+      "B_vector": [0, 0, 0.1],
+      "particle_q": 1.6e-19,
+      "particle_m": 1.67e-27,
+      "v0_vector": [1e6, 0, 0],
+      "pos0_vector": [0, 0, 0],
+      "dt": 1e-9,
+      "max_steps": 5000
+    }
+    ```
+    """
+    try:
+        generator = get_visual_generator()
+        data = generator.calculate_electromagnetic_path(params)
+
+        logger.info(f"生成电磁轨迹: field={params.field_type}, q={params.particle_q:.2e}C, "
+                   f"m={params.particle_m:.2e}kg, steps={data['metadata']['num_steps']}")
+
+        return data
+
+    except ValidationException as e:
+        logger.warning(f"参数验证失败: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except VisualizationException as e:
+        logger.error(f"电磁轨迹计算失败: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error(f"未知错误: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"生成可视化数据失败: {str(e)}"
+        )
+
+
 # ========================================
 # 可视化元数据路由
 # ========================================
@@ -353,6 +426,24 @@ async def get_visualization_scenarios():
                         "api": "/visual/electromagnetism/ohm",
                         "method": "GET",
                         "default_params": {"voltage": 12, "resistance": 10}
+                    },
+                    {
+                        "id": "electromagnetic-motion",
+                        "name": "带电粒子运动",
+                        "description": "电磁场中带电粒子运动轨迹",
+                        "api": "/visual/electromagnetism/electromagnetic-path",
+                        "method": "POST",
+                        "default_params": {
+                            "field_type": "uniform-magnetic",
+                            "E_vector": [0, 0, 0],
+                            "B_vector": [0, 0, 0.1],
+                            "particle_q": 1.6e-19,
+                            "particle_m": 1.67e-27,
+                            "v0_vector": [1e6, 0, 0],
+                            "pos0_vector": [0, 0, 0],
+                            "dt": 1e-9,
+                            "max_steps": 5000
+                        }
                     }
                 ]
             }

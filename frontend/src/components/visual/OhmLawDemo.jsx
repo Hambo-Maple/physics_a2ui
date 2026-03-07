@@ -5,7 +5,8 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
 
-function OhmLawDemo({ data, params }) {
+// **修复**：添加 isLoading 和 error 参数
+function OhmLawDemo({ data, isLoading, error }) {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
 
@@ -118,8 +119,46 @@ function OhmLawDemo({ data, params }) {
     };
   }, []);
 
-  if (!data) {
-    return <div className="loading-placeholder">加载中...</div>;
+  // **修复**：加载状态显示
+  if (isLoading) {
+    return (
+      <div className="visual-display-content">
+        <div className="visual-header">
+          <h2>欧姆定律演示</h2>
+        </div>
+        <div className="loading-state">正在加载数据...</div>
+      </div>
+    );
+  }
+
+  // **修复**：错误状态显示
+  if (error) {
+    return (
+      <div className="visual-display-content">
+        <div className="visual-header">
+          <h2>欧姆定律演示</h2>
+        </div>
+        <div className="alert-error">
+          <div className="alert-icon">⚠️</div>
+          <div className="alert-content">
+            <div className="alert-title">数据加载失败</div>
+            <div className="alert-description">{error}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // **修复**：确保 data 存在后再渲染
+  if (!data || !data.input || !data.results) {
+    return (
+      <div className="visual-display-content">
+        <div className="visual-header">
+          <h2>欧姆定律演示</h2>
+        </div>
+        <div className="loading-placeholder">等待数据...</div>
+      </div>
+    );
   }
 
   return (

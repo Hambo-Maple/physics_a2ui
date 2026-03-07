@@ -13,6 +13,8 @@ import HomePage from '@pages/HomePage';
 import VisualHome from '@pages/visual/VisualHome';
 import MechanicsVisual from '@pages/visual/MechanicsVisual';
 import ElectromagnetismVisual from '@pages/visual/ElectromagnetismVisual';
+import ForceAnalysisInteractive from '@pages/visual/ForceAnalysisInteractive';
+import ElectromagneticMotionPage from '@pages/visual/ElectromagneticMotionPage';
 
 // Error Page
 import ErrorPage from '@pages/ErrorPage';
@@ -43,6 +45,14 @@ const router = createBrowserRouter([
         path: 'visual/electromagnetism',
         element: <ElectromagnetismVisual />,
       },
+      {
+        path: 'visual/mechanics/force-interactive',
+        element: <ForceAnalysisInteractive />,
+      },
+      {
+        path: 'visual/electromagnetism/electromagnetic-motion',
+        element: <ElectromagneticMotionPage />,
+      },
       // 兜底重定向
       {
         path: '*',
@@ -59,6 +69,7 @@ const router = createBrowserRouter([
 export const mechanicsScenarios = [
   { id: 'projectile', name: '平抛运动', path: '/visual/mechanics?scenario=projectile' },
   { id: 'force-analysis', name: '受力分析', path: '/visual/mechanics?scenario=force-analysis' },
+  { id: 'force-interactive', name: '交互式受力分析', path: '/visual/mechanics/force-interactive' },
   { id: 'newton', name: '牛顿定律', path: '/visual/mechanics?scenario=newton' },
 ];
 
@@ -66,6 +77,7 @@ export const electromagnetismScenarios = [
   { id: 'electric-field', name: '电场线', path: '/visual/electromagnetism?scenario=electric-field' },
   { id: 'circuit', name: '电路模拟', path: '/visual/electromagnetism?scenario=circuit' },
   { id: 'ohm', name: '欧姆定律', path: '/visual/electromagnetism?scenario=ohm' },
+  { id: 'electromagnetic-motion', name: '带电粒子运动', path: '/visual/electromagnetism/electromagnetic-motion' },
 ];
 
 export default router;

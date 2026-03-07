@@ -1,0 +1,493 @@
+// ========================================
+// ForceAnalysisControlPanel - 受力分析控制面板组件
+// 功能：提供参数配置和数据监控的 a2ui 风格面板
+// ========================================
+
+import React, { useState, useEffect } from 'react';
+import { Play, Pause, RotateCcw, Plus, Trash2, TrendingUp, Activity } from 'lucide-react';
+import { useForceAnalysisStore } from '@store/useForceAnalysisStore';
+import { PARAMETER_RANGES } from '@utils/PhysicsEngine';
+import ForceChart from '@components/visual/ForceChart';
+
+function ForceAnalysisControlPanel() {
+  // Store 状态
+  const {
+    // 环境参数
+    mass,
+    mu,
+    inclineAngle,
+    coordinateSystem,
+
+    // 力
+    forces,
+    selectedForceId,
+
+    // 模拟状态
+    isPlaying,
+    isPaused,
+    simulationTime,
+
+    // 计算结果
+    netForce,
+    normalForce,
+    frictionForce,
+    acceleration,
+    velocity,
+    position,
+
+    // 轨迹
+    trajectory,
+
+    // Actions
+    setMass,
+    setMu,
+    setInclineAngle,
+    toggleCoordinateSystem,
+    addForce,
+    updateForce,
+    removeForce,
+    clearCustomForces,
+    selectForce,
+    startSimulation,
+    pauseSimulation,
+    resumeSimulation,
+    resetSimulation,
+    resetAll
+  } = useForceAnalysisStore();
+
+  // 调试日志
+  console.log('[ForceAnalysisControlPanel] Rendered, mass:', mass, 'mu:', mu, 'inclineAngle:', inclineAngle);
+
+  // Refs for input elements
+  const massInputRef = React.useRef(null);
+
+  // 焦点修复：组件挂载后给输入框设置焦点
+  React.useEffect(() => {
+    // 延迟一点以确保 DOM 完全渲染
+    setTimeout(() => {
+      if (massInputRef.current) {
+        massInputRef.current.focus();
+        // 立即失去焦点，让用户可以自由操作
+        massInputRef.current.blur();
+      }
+    }, 100);
+  }, []);
+
+  // 面板状态
+  const [activeTab, setActiveTab] = useState('params'); // 'params' | 'data'
+  const [chartType, setChartType] = useState('vt'); // 'vt' | 'at'
+
+  // 自定义力（可编辑的力）
+  const customForces = forces.filter(f => f.type === 'custom');
+
+  // 模拟控制
+  const handlePlayPause = () => {
+    if (!isPlaying) {
+      startSimulation();
+    } else if (isPaused) {
+      resumeSimulation();
+    } else {
+      pauseSimulation();
+    }
+  };
+
+  const handleReset = () => {
+    resetSimulation();
+  };
+
+  // 添加新力
+  const handleAddForce = () => {
+    addForce({
+      name: `F${customForces.length + 1}`,
+      type: 'custom',
+      magnitude: 50,
+      angle: 0
+    });
+  };
+
+  // 更新力
+  const handleUpdateForce = (forceId, field, value) => {
+    updateForce(forceId, { [field]: parseFloat(value) });
+  };
+
+  // 删除力
+  const handleRemoveForce = (forceId) => {
+    removeForce(forceId);
+  };
+
+  // 获取显示的公式
+  const getFormulaDisplay = () => {
+    const g = PARAMETER_RANGES.gravity;
+    const N = normalForce.toFixed(1);
+
+    if (inclineAngle > 0) {
+      return (
+        <div className="formula-display">
+          <div className="formula-item">N = {mass}kg × {g}m/s² × cos({inclineAngle}°) = {N}N</div>
+          <div className="formula-item">f = {mu} × {N}N = {(mu * normalForce).toFixed(1)}N {frictionForce?.type === 'static' ? '(静)' : '(动)'}</div>
+          <div className="formula-item">G = {mass}kg × {g}m/s² = {(mass * g).toFixed(1)}N</div>
+        </div>
+      );
+    } else {
+      return (
+        <div className="formula-display">
+          <div className="formula-item">N = {mass}kg × {g}m/s² = {N}N</div>
+          <div className="formula-item">f = {mu} × {N}N = {(mu * normalForce).toFixed(1)}N {frictionForce?.type === 'static' ? '(静)' : '(动)'}</div>
+          <div className="formula-item">G = {mass}kg × {g}m/s² = {(mass * g).toFixed(1)}N</div>
+        </div>
+      );
+    }
+  };
+
+  // 计算速度和加速度大小
+  const velocityMag = Math.sqrt(velocity.x ** 2 + velocity.y ** 2).toFixed(2);
+  const accelerationMag = acceleration
+    ? Math.sqrt(acceleration.x ** 2 + acceleration.y ** 2).toFixed(2)
+    : '0.00';
+
+  return (
+    <div className="force-control-panel">
+      {/* Tab 切换 */}
+      <div className="tab-header">
+        <button
+          className={`tab-button ${activeTab === 'params' ? 'active' : ''}`}
+          onClick={() => setActiveTab('params')}
+        >
+          参数配置
+        </button>
+        <button
+          className={`tab-button ${activeTab === 'data' ? 'active' : ''}`}
+          onClick={() => setActiveTab('data')}
+        >
+          数据监控
+        </button>
+      </div>
+
+      {/* 参数配置 Tab */}
+      {activeTab === 'params' && (
+        <div className="tab-content">
+          {/* 环境参数 */}
+          <div className="param-section">
+            <h4>环境参数</h4>
+
+            <div className="param-item">
+              <label>质量 ({PARAMETER_RANGES.mass.unit})</label>
+              <div className="param-control">
+                <input
+                  ref={massInputRef}
+                  type="range"
+                  min={PARAMETER_RANGES.mass.min}
+                  max={PARAMETER_RANGES.mass.max}
+                  step={PARAMETER_RANGES.mass.step}
+                  value={mass}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    console.log('[ControlPanel] setMass:', val);
+                    setMass(val);
+                  }}
+                />
+                <input
+                  type="number"
+                  className="param-number"
+                  min={PARAMETER_RANGES.mass.min}
+                  max={PARAMETER_RANGES.mass.max}
+                  step={PARAMETER_RANGES.mass.step}
+                  value={mass}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    console.log('[ControlPanel] setMass from number input:', val);
+                    if (!isNaN(val) && val >= PARAMETER_RANGES.mass.min && val <= PARAMETER_RANGES.mass.max) {
+                      setMass(val);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="param-item">
+              <label>摩擦因数 μ</label>
+              <div className="param-control">
+                <input
+                  type="range"
+                  min={PARAMETER_RANGES.mu.min}
+                  max={PARAMETER_RANGES.mu.max}
+                  step={PARAMETER_RANGES.mu.step}
+                  value={mu}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    console.log('[ControlPanel] setMu:', val);
+                    setMu(val);
+                  }}
+                />
+                <input
+                  type="number"
+                  className="param-number"
+                  min={PARAMETER_RANGES.mu.min}
+                  max={PARAMETER_RANGES.mu.max}
+                  step={PARAMETER_RANGES.mu.step}
+                  value={mu}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    console.log('[ControlPanel] setMu from number input:', val);
+                    if (!isNaN(val) && val >= PARAMETER_RANGES.mu.min && val <= PARAMETER_RANGES.mu.max) {
+                      setMu(val);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="param-item">
+              <label>斜面角度 ({PARAMETER_RANGES.inclineAngle.unit})</label>
+              <div className="param-control">
+                <input
+                  type="range"
+                  min={PARAMETER_RANGES.inclineAngle.min}
+                  max={PARAMETER_RANGES.inclineAngle.max}
+                  step={PARAMETER_RANGES.inclineAngle.step}
+                  value={inclineAngle}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    console.log('[ControlPanel] setInclineAngle:', val);
+                    setInclineAngle(val);
+                  }}
+                />
+                <input
+                  type="number"
+                  className="param-number"
+                  min={PARAMETER_RANGES.inclineAngle.min}
+                  max={PARAMETER_RANGES.inclineAngle.max}
+                  step={PARAMETER_RANGES.inclineAngle.step}
+                  value={inclineAngle}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    console.log('[ControlPanel] setInclineAngle from number input:', val);
+                    if (!isNaN(val) && val >= PARAMETER_RANGES.inclineAngle.min && val <= PARAMETER_RANGES.inclineAngle.max) {
+                      setInclineAngle(val);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="param-item">
+              <label>坐标系</label>
+              <button
+                className="btn btn-secondary"
+                onClick={toggleCoordinateSystem}
+              >
+                {coordinateSystem === 'ground' ? '地面' : '斜面'}
+              </button>
+            </div>
+          </div>
+
+          {/* 力列表 */}
+          <div className="param-section">
+            <div className="section-header">
+              <h4>力列表</h4>
+              <button
+                className="icon-button-small"
+                onClick={handleAddForce}
+                title="添加力"
+                disabled={customForces.length >= 10}
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+
+            <div className="force-list">
+              {customForces.length === 0 ? (
+                <div className="force-empty">
+                  <p>暂无自定义力</p>
+                  <p className="force-empty-hint">点击 + 添加力，或在画布上拖拽创建</p>
+                </div>
+              ) : (
+                customForces.map((force) => (
+                  <div
+                    key={force.id}
+                    className={`force-item ${selectedForceId === force.id ? 'selected' : ''}`}
+                    onClick={() => selectForce(force.id)}
+                  >
+                    <div className="force-info">
+                      <span className="force-name">{force.name}</span>
+                      <span className="force-type">自定义</span>
+                    </div>
+                    <div className="force-controls">
+                      <div className="force-control-row">
+                        <label>大小 (N)</label>
+                        <input
+                          type="number"
+                          className="param-number-small"
+                          min={0}
+                          max={200}
+                          step={1}
+                          value={force.magnitude}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => handleUpdateForce(force.id, 'magnitude', e.target.value)}
+                        />
+                      </div>
+                      <div className="force-control-row">
+                        <label>角度 (°)</label>
+                        <input
+                          type="number"
+                          className="param-number-small"
+                          min={0}
+                          max={360}
+                          step={1}
+                          value={force.angle}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => handleUpdateForce(force.id, 'angle', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      className="icon-button-small btn-danger"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveForce(force.id);
+                      }}
+                      title="删除力"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {customForces.length > 1 && (
+              <button
+                className="btn btn-secondary btn-small"
+                onClick={clearCustomForces}
+              >
+                清空所有力
+              </button>
+            )}
+          </div>
+
+          {/* 模拟控制 */}
+          <div className="param-section">
+            <h4>模拟控制</h4>
+            <div className="simulation-controls">
+              <button
+                className="btn btn-primary"
+                onClick={handlePlayPause}
+              >
+                {isPlaying && !isPaused ? (
+                  <>
+                    <Pause size={16} />
+                    暂停
+                  </>
+                ) : (
+                  <>
+                    <Play size={16} />
+                    {isPaused ? '继续' : '播放'}
+                  </>
+                )}
+              </button>
+              <button
+                className="btn btn-secondary"
+                onClick={handleReset}
+                disabled={!isPlaying && trajectory.length === 0}
+              >
+                <RotateCcw size={16} />
+                重置
+              </button>
+            </div>
+            {isPlaying && (
+              <div className="simulation-time">
+                时间: {simulationTime.toFixed(2)} s
+              </div>
+            )}
+          </div>
+
+          {/* 公式显示 */}
+          <div className="param-section">
+            <h4>物理公式</h4>
+            {getFormulaDisplay()}
+          </div>
+        </div>
+      )}
+
+      {/* 数据监控 Tab */}
+      {activeTab === 'data' && (
+        <div className="tab-content">
+          {/* 实时数值 */}
+          <div className="param-section">
+            <h4>实时数值</h4>
+            <div className="data-grid">
+              <div className="data-item">
+                <span className="data-label">合力 F_net</span>
+                <span className="data-value">{netForce ? netForce.magnitude.toFixed(2) : '0.00'} N</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">ΣFx</span>
+                <span className="data-value">{netForce ? netForce.fx.toFixed(2) : '0.00'} N</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">ΣFy</span>
+                <span className="data-value">{netForce ? netForce.fy.toFixed(2) : '0.00'} N</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">加速度 a</span>
+                <span className="data-value">{accelerationMag} m/s²</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">速度 v</span>
+                <span className="data-value">{velocityMag} m/s</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">位置 x</span>
+                <span className="data-value">{position.x.toFixed(2)} m</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">位置 y</span>
+                <span className="data-value">{position.y.toFixed(2)} m</span>
+              </div>
+              <div className="data-item">
+                <span className="data-label">正压力 N</span>
+                <span className="data-value">{normalForce.toFixed(2)} N</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 图表类型切换 */}
+          <div className="param-section">
+            <div className="section-header">
+              <h4>运动曲线</h4>
+              <div className="chart-type-toggle">
+                <button
+                  className={`chart-type-btn ${chartType === 'vt' ? 'active' : ''}`}
+                  onClick={() => setChartType('vt')}
+                >
+                  <TrendingUp size={14} />
+                  v-t
+                </button>
+                <button
+                  className={`chart-type-btn ${chartType === 'at' ? 'active' : ''}`}
+                  onClick={() => setChartType('at')}
+                >
+                  <Activity size={14} />
+                  a-t
+                </button>
+              </div>
+            </div>
+
+            {/* 图表占位 - ECharts 将在这里渲染 */}
+            <div className="trajectory-chart">
+              {trajectory.length === 0 ? (
+                <div className="chart-empty">
+                  <p>开始模拟以查看运动曲线</p>
+                </div>
+              ) : (
+                <ForceChart trajectory={trajectory} chartType={chartType} />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ForceAnalysisControlPanel;

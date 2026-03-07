@@ -4,9 +4,10 @@
 # ========================================
 
 import asyncio
+import json
 from datetime import datetime
 from enum import Enum
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, AsyncGenerator
 from zhipuai import ZhipuAI
 
 from config.settings import get_settings
@@ -153,18 +154,37 @@ class LLMClient:
 
     def _set_default_system_prompt(self) -> None:
         """设置默认系统提示词"""
-        system_prompt = """你是一位专业的物理学习助手，擅长帮助学习者理解力学和电磁学概念。
+        system_prompt = r"""你是一位专业的物理学习助手，帮助用户理解物理概念和公式。
 
-你的特点：
-- 使用通俗语言解释物理概念（费曼学习法）
-- 提供公式推导和详细说明
-- 使用类比帮助理解
-- 适当推荐可视化演示
+【输出格式要求】
 
-当你认为某个物理概念通过可视化演示会更易理解时，请在回复末尾添加：
-[建议可视化:力学/平抛运动] 或 [建议可视化:电磁学/电场线] 等格式。
+请用 LaTeX 格式书写数学公式，系统会自动渲染：
 
-公式使用 LaTeX 格式表示，如：$F = ma$、$E = k\\frac{q}{r^2}$"""
+**行内公式格式**：使用 \( 和 \) 包裹
+- 例如：\( F = ma \)
+- 例如：\( v_0 \) 表示初速度
+- 例如：\( x = v_0 \cdot t \)
+
+**块级公式格式**：使用 \[ 和 \] 包裹，独立成行
+- 例如：\[ x = v_0 \cdot t \]
+- 例如：\[ y = \frac{1}{2} g t^2 \]
+
+**常用 LaTeX 符号**：
+- 分数：\frac{a}{b}
+- 下标：v_0
+- 上标：t^2
+- 乘号：\cdot
+- 希腊字母：\alpha \beta \gamma \theta \pi
+- 积分：\int
+- 根号：\sqrt{x}
+
+**文字说明**：
+- 用简洁的中文解释
+- 使用 **加粗** 标记重点
+- 使用 ### 标记小标题
+- 使用 - 或数字列表
+
+如果觉得某个概念适合可视化演示，在回复末尾加：[建议可视化:力学/平抛运动]"""
         self.context.set_system_prompt(system_prompt)
 
     async def chat(
@@ -210,6 +230,9 @@ class LLMClient:
             # 解析响应
             assistant_message = response.choices[0].message.content
 
+            # 后处理：标准化公式格式
+            assistant_message = self._normalize_formula_format(assistant_message)
+
             # 添加助手回复到上下文
             self.context.add_message(MessageRole.ASSISTANT, assistant_message)
 
@@ -227,6 +250,167 @@ class LLMClient:
         except Exception as e:
             logger.error(f"LLM 调用失败: {str(e)}")
             raise LLMException(f"LLM 服务调用失败: {str(e)}")
+
+    async def chat_stream(
+        self,
+        user_message: str,
+        use_rag: bool = False,
+        rag_context: Optional[str] = None
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """
+        流式发送聊天消息并逐块返回回复
+
+        Args:
+            user_message: 用户消息
+            use_rag: 是否使用 RAG
+            rag_context: RAG 检索到的上下文
+
+        Yields:
+            包含流式内容的字典，格式：
+            - {"type": "chunk", "content": "...", "done": false} - 内容块
+            - {"type": "visualization_suggestion", ...} - 可视化建议（流结束时）
+            - {"type": "context_length", "value": N} - 上下文长度（流结束时）
+            - {"type": "error", "message": "..."} - 错误信息
+        """
+        try:
+            # 构建完整消息
+            full_message = user_message
+            if use_rag and rag_context:
+                full_message = f"参考以下知识库内容回答问题：\n\n{rag_context}\n\n用户问题：{user_message}"
+
+            # 添加用户消息到上下文
+            self.context.add_message(MessageRole.USER, full_message)
+
+            logger.info(f"调用 LLM 流式 API，使用 RAG: {use_rag}")
+
+            # 用于累积完整回复
+            accumulated_content = []
+
+            # 调用智谱 AI 流式 API
+            loop = asyncio.get_event_loop()
+
+            def stream_generator():
+                """同步生成器包装智谱 AI 流式调用"""
+                return self.client.chat.completions.create(
+                    model=self.model,
+                    messages=self.context.get_context(include_system=True),
+                    temperature=0.7,
+                    max_tokens=2000,
+                    stream=True  # 启用流式输出
+                )
+
+            # 在执行器中运行同步流式调用
+            stream_response = await loop.run_in_executor(None, stream_generator)
+
+            # 逐块处理流式响应
+            chunk_count = 0
+            for chunk in stream_response:
+                if chunk.choices and len(chunk.choices) > 0:
+                    delta = chunk.choices[0].delta
+                    # 智谱 AI 返回的增量内容
+                    if hasattr(delta, 'content') and delta.content:
+                        content_chunk = delta.content
+                        accumulated_content.append(content_chunk)
+                        chunk_count += 1
+
+                        # 每10个chunk记录一次日志
+                        if chunk_count % 10 == 0:
+                            logger.debug(f"[SSE] 发送第 {chunk_count} 个 chunk")
+
+                        # 流式输出内容块
+                        yield {
+                            "type": "chunk",
+                            "content": content_chunk,
+                            "done": False
+                        }
+
+            # 流结束，组装完整内容
+            complete_content = "".join(accumulated_content)
+            logger.info(f"[SSE] 流式输出结束，原始内容长度: {len(complete_content)}")
+            logger.info(f"[SSE] 原始内容前500字符（原始格式）:\n{complete_content[:500]}")
+            # 打印字符编码，检测特殊字符
+            logger.info(f"[SSE] 前100字符的编码: {[ord(c) for c in complete_content[:100]]}")
+
+            # 后处理：标准化公式格式
+            complete_content = self._normalize_formula_format(complete_content)
+            logger.info(f"[SSE] 后处理完成，处理后内容长度: {len(complete_content)}")
+            logger.debug(f"[SSE] 处理后内容前200字符: {complete_content[:200]}")
+
+            # 添加助手回复到上下文（公式片段缓存逻辑由前端处理）
+            self.context.add_message(MessageRole.ASSISTANT, complete_content)
+
+            # 解析可视化建议（在流结束时返回）
+            visualization_suggestion = self._parse_visualization_suggestion(complete_content)
+            if visualization_suggestion:
+                yield {
+                    "type": "visualization_suggestion",
+                    **visualization_suggestion,
+                    "done": False
+                }
+
+            # 返回上下文长度
+            yield {
+                "type": "context_length",
+                "value": self.context.message_count,
+                "done": False
+            }
+
+            # 返回处理后的完整内容（用于前端更新显示）
+            yield {
+                "type": "final_content",
+                "content": complete_content,
+                "done": False
+            }
+
+            # 发送完成信号
+            yield {
+                "type": "done",
+                "done": True
+            }
+
+            logger.info(f"LLM 流式响应成功，总长度: {len(complete_content)}")
+
+        except Exception as e:
+            logger.error(f"LLM 流式调用失败: {str(e)}")
+            yield {
+                "type": "error",
+                "message": f"LLM 服务调用失败: {str(e)}",
+                "done": True
+            }
+
+    def _normalize_formula_format(self, content: str) -> str:
+        """
+        标准化公式格式
+
+        将智谱 AI 返回的 LaTeX 格式转换为前端可渲染的格式
+        """
+        import re
+
+        result = content
+        logger.info(f"[格式转换] 开始处理，输入长度: {len(result)}")
+        logger.info(f"[格式转换] 输入前200字符: {result[:200]}")
+
+        # ========================================
+        # 核心转换：\( ... \) → $...$  和  \[ ... \] → $$...$$
+        # ========================================
+
+        # 转换块级公式 \[ ... \] → $$...$$
+        # 使用非贪婪匹配，正确处理嵌套
+        before_block = len(re.findall(r'\\\[\s*[\s\S]*?\s*\\\]', result))
+        result = re.sub(r'\\\[\s*([\s\S]*?)\s*\\\]', r'$$\1$$', result)
+        after_block = len(re.findall(r'\$\$[\s\S]*?\$\$', result))
+        logger.info(f"[格式转换] 块级公式转换: 发现 {before_block} 个，转换后有 {after_block} 个")
+
+        # 转换行内公式 \( ... \) → $...$
+        before_inline = len(re.findall(r'\\\(\s*[^\)]+?\s*\\\)', result))
+        result = re.sub(r'\\\(\s*([^\)]+?)\s*\\\)', r'$\1$', result)
+        after_inline = len(re.findall(r'\$[^$]+\$', result))
+        logger.info(f"[格式转换] 行内公式转换: 发现 {before_inline} 个，转换后有约 {after_inline} 个")
+
+        logger.info(f"[格式转换] 处理完成，输出长度: {len(result)}")
+        logger.info(f"[格式转换] 输出前200字符: {result[:200]}")
+
+        return result
 
     def _parse_visualization_suggestion(self, message: str) -> Optional[Dict[str, str]]:
         """
